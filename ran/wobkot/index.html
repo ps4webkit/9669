@@ -45,8 +45,11 @@
           var observer = new MutationObserver(function () {
             if (_done) return;
             try {
-              var lines = (el.textContent || '').split('\n').filter(function(l){ return l.trim(); });
-              var last = lines[lines.length - 1] || '';
+              /* logger appends one text node per entry. Reading only its last
+                 node avoids copying the entire exploit log on each mutation. */
+              var chunk = el.lastChild ? el.lastChild.textContent || '' : '';
+              chunk = chunk.replace(/\s+$/, '');
+              var last = chunk.slice(chunk.lastIndexOf('\n') + 1);
               if (last === _lastMsg) return;
               _lastMsg = last;
 

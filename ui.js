@@ -3,16 +3,14 @@
 var $=function(id){return document.getElementById(id);},cache=window.applicationCache;
 var match=/PlayStation 4[ /](\d{1,2}\.\d{2})\b/i.exec(navigator.userAgent);
 var fw=match?match[1]:null,route=window.hostFirmware.route(fw);
-var ready=false,started=false,finished=false,frame=null,clock=null,startAt=0,autoTimer=null;
+var ready=false,started=false,autoTimer=null;
 var entries=[],received=0,last='',stats={success:0,failure:0,interrupted:0,pending:null};
-var statsKey='alizhon.ps4.'+fw+'.stats.v1',runId=null,statsSaved=true;
-var targets={doublefree:'ran/doublefree/index.html',psfree:'ran/psfree/index.html',badhoist:'ran/badhoist/index.html',wobkot:'ran/wobkot/index.html'};
+var statsKey='alizhon.ps4.'+fw+'.stats.v1',statsSaved=true;
 function number(n){return typeof n==='number'&&isFinite(n)&&n>=0?Math.min(999999,Math.floor(n)):0;}
 function drawStats(){var total=stats.success+stats.failure;$('successCount').textContent=stats.success;$('failureCount').textContent=stats.failure;$('interruptedCount').textContent=stats.interrupted;$('successRate').textContent=total?Math.round(100*stats.success/total)+'%':'—';$('rateDetail').textContent=total?stats.success+' из '+total+' завершённых':'Нет завершённых попыток';$('statsHint').textContent=statsSaved?'На этой PS4':'Сохранение недоступно';}
 function saveStats(){try{localStorage.setItem(statsKey,JSON.stringify(stats));}catch(e){statsSaved=false;}drawStats();}
 function loadStats(){try{var s=JSON.parse(localStorage.getItem(statsKey)||'null');if(s){stats.success=number(s.success);stats.failure=number(s.failure);stats.interrupted=number(s.interrupted);stats.pending=s.pending&&typeof s.pending.id==='string'?s.pending:null;}}catch(e){statsSaved=false;}if(route&&stats.pending){stats.interrupted=number(stats.interrupted+1);stats.pending=null;saveStats();}drawStats();}
-function begin(){runId=String(Date.now())+'-'+Math.random();stats.pending={id:runId,at:Date.now()};saveStats();}
-function record(result){if(!runId)return;if(stats.pending&&stats.pending.id===runId)stats.pending=null;if(result==='ok')stats.success=number(stats.success+1);else stats.failure=number(stats.failure+1);runId=null;saveStats();}
+function begin(){stats.pending={id:String(Date.now())+'-'+Math.random(),at:Date.now()};saveStats();}
 function status(title,detail){$('statusTitle').textContent=title;$('statusDescription').textContent=detail;}
 function signal(text){$('hostSignal').hidden=!text;document.body.classList.toggle('signal-ready',!!text);if(text)$('hostSignalText').textContent=text;}
 function notice(text,kind){$('notice').textContent=text;$('notice').className='notice'+(text?' show':'')+(kind?' '+kind:'');}
@@ -24,15 +22,16 @@ function scheduleAuto(){clearTimeout(autoTimer);if(autoEnabled()&&ready&&!starte
 function readyDisplay(){status('Готово к запуску',autoEnabled()?'Автоматический запуск начнётся после загрузки файлов.':'Нажмите «ВЗЛОМ» для FW '+fw+'.');signal((autoEnabled()?'АВТОВЗЛОМ':'ХОСТ ГОТОВ')+' · FW '+fw);$('launch').textContent=autoEnabled()?'АВТО':'ВЗЛОМ';$('buttonHint').textContent=autoEnabled()?'Автовзлом включён':'Один запуск за раз';}
 function cacheReady(text){if(started)return;ready=true;$('cacheProgress').hidden=true;progress(100,'Файлы готовы');step(2,'done');$('launch').disabled=false;readyDisplay();log(text,'good');scheduleAuto();}
 function cacheFailed(text){if(started)return;ready=false;clearTimeout(autoTimer);$('launch').disabled=true;step(2,'failed');status('Офлайн-файлы не готовы',text);notice('Проверьте соединение и обновите страницу.','error');log(text,'bad');}
-function clockTick(){var s=Math.floor((Date.now()-startAt)/1000);$('elapsed').textContent=('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2);}
-function complete(reused){if(finished)return;finished=true;record(reused?'reused':'ok');clearInterval(clock);document.body.classList.remove('running');document.body.classList.add('done-state');for(var i=3;i<=5;i++)step(i,'done');$('launch').textContent='ГОТОВО';$('buttonHint').textContent=reused?'Взлом уже был активен':'Запуск завершён';status(reused?'Взлом уже активен':'Запуск завершён',reused?'Повторный запуск не добавлен в счётчик.':'Движок сообщил об успешном выполнении. Проверьте GoldHEN на консоли.');signal(reused?'ВЗЛОМ УЖЕ АКТИВЕН':'ЗАПУСК ЗАВЕРШЁН');notice(reused?'GoldHEN уже запущен.':'Цепочка завершила запуск.','');log(reused?'Повторное обращение не изменило статистику.':'Движок подтвердил завершение запуска.','good');}
-function fail(text){if(finished)return;finished=true;record('fail');clearInterval(clock);document.body.classList.remove('running');document.body.classList.add('error-state');var stage=$('step5').className==='active'?5:$('step4').className==='active'?4:3;step(stage,'failed');$('launch').textContent='ОШИБКА';$('buttonHint').textContent='Повторный запуск заблокирован';status('Запуск не завершён','Откройте журнал для подробностей.');signal('ЗАПУСК НЕ ЗАВЕРШЁН');notice('Перед повторной попыткой перезапустите PS4.','error');log(text,'bad');}
-function launch(){clearTimeout(autoTimer);if(!route||!ready||started)return;started=true;begin();window.hostPanels.close(false);window.hostJournal.close();$('launch').disabled=true;document.body.classList.add('running');$('launch').textContent='В ПРОЦЕССЕ';$('buttonHint').textContent='Дождитесь результата';signal('ЗАПУСК · FW '+fw);status('Выполняется взлом','Запускается цепочка '+route+'.');step(3,'active');log('Запуск '+route+' для FW '+fw);startAt=Date.now();clock=setInterval(clockTick,1000);
- frame=document.createElement('iframe');frame.title='PS4 WEBKIT '+route;frame.className='engine-frame';frame.style.cssText='position:absolute;width:1px;height:1px;left:-9999px;top:-9999px;border:0';frame.onerror=function(){fail('Не удалось открыть цепочку '+route);};frame.src=targets[route];$('engineMount').appendChild(frame);
+function launch(){
+ clearTimeout(autoTimer);
+ if(!route||!ready||started)return;
+ started=true;begin();$('launch').disabled=true;
+ // Navigation unloads the dashboard, its styles, and animations before the exploit allocates memory.
+ document.body.classList.add('launching');
+ location.replace('launch.html');
 }
-window.addEventListener('message',function(e){if(!started||finished||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!e.data)return;var types={doublefree:'statusG2',psfree:'statusPSFree',badhoist:'status672',wobkot:'statusWobkot'};if(e.data.type!==types[route])return;var msg=String(e.data.msg||'').replace(/<[^>]*>/g,'').slice(0,350);log(msg,e.data.cls==='error'?'bad':'');if(/Achieved ARW|WebKit.*succeed|PSFree.*succeed|Primitive|Entrypoint succeeded|Exploit Setup complete|corrupted/i.test(msg)&&$('step3').className==='active'){step(3,'done');step(4,'active');status('Системный этап','Браузерный этап пройден.');}if(/Achieved jailbreak|Kernel exploit succeeded|Initiate jailbreak|bin thread|GoldHEN|Homebrew Enabler/i.test(msg)&&$('step4').className==='active'){step(4,'done');step(5,'active');status('Загрузка GoldHEN','Ожидаем итогового подтверждения.');}
- if(e.data.final){if(e.data.final==='ok'||e.data.final===true&&/HOST-GOLDHEN-DONE|Homebrew Enabler loaded|GoldHEN.*Loaded|Already jailbroken/i.test(msg))complete(/Already jailbroken|GoldHEN is Already Loaded/i.test(msg));else fail(msg||'Цепочка остановилась без подтверждения GoldHEN.');}
-});
+// An unload handler prevents older WebKit builds from keeping this heavy page in the back-forward cache.
+window.addEventListener('unload',function(){});
 $('launch').addEventListener('click',launch);
 $('journalToggle').addEventListener('click',function(){var open=$('journal').hidden;if(open)window.hostPanels.close(false);$('journal').hidden=!open;$('journalToggle').setAttribute('aria-expanded',open?'true':'false');if(open)$('journalClose').focus();});
 $('journalClose').addEventListener('click',function(){window.hostJournal.close();$('journalToggle').focus();});

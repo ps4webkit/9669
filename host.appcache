@@ -1,8 +1,10 @@
 CACHE MANIFEST
-# PS4 WEBKIT · 2026-12-09 · build 2
+# PS4 WEBKIT · 2026-12-09 · build 3
 
 CACHE:
 index.html
+launch.html
+runner.js
 style.css
 refresh.css
 firmware-map.js
