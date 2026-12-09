@@ -1,37 +1,15 @@
 (function(){
   'use strict';
-  var routes={
-    webkitty:'5.05 5.07 6.71 6.72 7.00 7.01 7.02 7.50 7.51 7.55 8.00 8.01 8.03 8.50 8.52 9.00 9.03 9.04 9.50 9.51 9.60 10.00 10.01 10.50 10.70 10.71 11.00 11.02 11.52',
-    lapse:'11.00 11.50 12.00 12.02',
-    poops:'12.50 12.52 13.00',
-    original:'13.02 13.04 13.50 13.52',
-    afterglow:'14.00'
-  };
-  var full='5.05, 5.07; 6.71, 6.72; 7.00, 7.01, 7.02, 7.50, 7.51, 7.55; 8.00, 8.01, 8.03, 8.50, 8.52; 9.00, 9.03, 9.04, 9.50, 9.51, 9.60; 10.00, 10.01, 10.50, 10.70, 10.71; 11.00, 11.02, 11.50, 11.52; 12.00, 12.02, 12.50, 12.52; 13.00, 13.02, 13.04, 13.50, 13.52; 14.00.';
+  var psfree={'6.70':1,'6.71':1,'7.00':1,'7.01':1,'7.02':1,'7.50':1,'7.51':1,'7.55':1,'8.00':1,'8.01':1,'8.03':1,'8.50':1,'8.52':1};
   function route(fw){
-    if(fw==='11.00'){
-      try{return localStorage.getItem('mcfort9669.1100.module.v1')==='lapse'?'lapse':'webkitty';}
-      catch(e){return 'webkitty';}
+    if(fw==='5.05'||fw==='5.07')return 'doublefree';
+    if(fw==='6.72')return 'badhoist';
+    if(psfree[fw])return 'psfree';
+    if(/^\d{1,2}\.\d{2}$/.test(fw||'')){
+      var v=Number(fw);
+      if(v>=9&&v<=14.02)return 'wobkot';
     }
-    for(var key in routes)if(Object.prototype.hasOwnProperty.call(routes,key)&&
-      (' '+routes[key]+' ').indexOf(' '+fw+' ')!==-1)return key;
     return null;
   }
-  function payload(fw){
-    var kind=route(fw), version='2.4b18.13',name='GoldHEN',source='MCFORT9669';
-    if(kind==='lapse'||kind==='poops'){version='2.4b18.10';source='RawGame4';}
-    else if(kind==='webkitty'){
-      source='WebKitty';
-      try{
-        var flavor=localStorage.getItem('jailbreakFlavor');
-        if(flavor==='PS4HEN'||flavor==='nexHEN'){name=flavor==='PS4HEN'?'PS4 HEN':'nexHEN';version='';}
-        else{
-          var selected=localStorage.getItem('GHVer');
-          if(/^GHv2\.4b18\.(?:13|12|10|9|8|7)$/.test(selected||''))version=selected.slice(3);
-        }
-      }catch(e){}
-    }
-    return {name:name,version:version,source:source,route:kind};
-  }
-  window.hostFirmware={route:route,payload:payload,fullList:full,routes:routes};
+  window.hostFirmware={route:route,fullList:'5.05–5.07; 6.70–6.72; 7.00–8.52 (поддерживаемые версии); 9.00–14.02 (маршрут Wobkot)',payload:function(fw){return {route:route(fw),name:'GoldHEN',version:'',source:'PS4 WEBKIT'};}};
 })();

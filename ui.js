@@ -1,147 +1,52 @@
-(function () {
-  'use strict';
-  var $=function(id){return document.getElementById(id);};
-  var demo=/(?:\?|&)demo=1(?:&|$)/.test(location.search), cache=window.applicationCache;
-  var ua=navigator.userAgent.match(/PlayStation 4[ /]([\d.]+)/i), firmware=ua?ua[1]:null;
-  var firmwareRoute=window.hostFirmware.route(firmware),original=firmwareRoute==='original'||firmwareRoute==='afterglow';
-  var lapse=firmwareRoute==='lapse',poops=firmwareRoute==='poops',legacy=firmwareRoute==='webkitty',integrated1100=legacy&&firmware==='11.00';
-  var compatible=!!firmwareRoute, ready=false, started=false, finished=false, frame=null;
-  var startTime=0, timer=null, warningTimer=null, autoTimer=null, received=0, logs=[], lastMessage='', payloadSeen=false, activeStep=0, reused=false;
-
-  var statsKey='alizhon.ps4.'+firmware+'.stats.v1',stats={success:0,failure:0,interrupted:0,pending:null},storageOK=true,runId=null,counted=false;
-  function number(v){return typeof v==='number'&&isFinite(v)&&v>=0?Math.min(999999,Math.floor(v)):0;}
-  function showStats(){var completed=stats.success+stats.failure; $('successCount').textContent=String(stats.success);$('failureCount').textContent=String(stats.failure);$('interruptedCount').textContent=String(stats.interrupted);$('successRate').textContent=completed?String(Math.round(stats.success/completed*100))+'%':'—';$('rateDetail').textContent=completed?stats.success+' из '+completed+' завершённых':'Нет завершённых попыток';$('statsHint').textContent=demo?'Демо не меняет статистику':storageOK?'На этой PS4':'Сохранение недоступно'; }
-  function saveStats(){try{window.localStorage.setItem(statsKey,JSON.stringify(stats));}catch(e){storageOK=false;}showStats();}
-  function readStats(){try{var saved=JSON.parse(window.localStorage.getItem(statsKey)||'null');if(saved&&typeof saved==='object')stats={success:number(saved.success),failure:number(saved.failure),interrupted:number(saved.interrupted),pending:saved.pending&&typeof saved.pending.id==='string'?saved.pending:null};}catch(e){storageOK=false;}if(!demo&&compatible&&stats.pending){stats.interrupted=number(stats.interrupted+1);stats.pending=null;saveStats();}showStats();}
-  function beginAttempt(){if(demo)return;runId=String(Date.now())+'-'+Math.random().toString(16).slice(2);counted=false;stats.pending={id:runId,at:Date.now()};saveStats();}
-  function finishStats(result){if(demo||counted||!runId)return;counted=true;if(reused){if(stats.pending&&stats.pending.id===runId)stats.pending=null;saveStats();return;}if(result==='success')stats.success=number(stats.success+1);else stats.failure=number(stats.failure+1);if(stats.pending&&stats.pending.id===runId)stats.pending=null;saveStats();}
-  function journal(open){if(open)window.hostPanels.close(false);$('journal').hidden=!open;window.hostJournal.render(logs,received);$('journalToggle').setAttribute('aria-expanded',open?'true':'false');if(open)$('journalClose').focus();else $('journalToggle').focus();}
-  function status(title,description){$('statusTitle').textContent=title;$('statusDescription').textContent=description;}
-  function signal(text){$('hostSignal').hidden=!text;document.body.classList.toggle('signal-ready',!!text);if(text)$('hostSignalText').textContent=text;}
-  function autoEnabled(){return !!(window.hostPreferences&&window.hostPreferences.autoStartEnabled());}
-  function readyDisplay(){
-    var automatic=autoEnabled();status('Готово к запуску',automatic?(integrated1100?'Автовзлом 11.00 начнётся здесь после готовности файлов.':legacy?'Старый модуль откроется автоматически; после кэша подтвердите запуск в нём.':'Автовзлом начнётся автоматически.'):firmware==='14.00'?'Нажмите «ВЗЛОМ» для запуска Afterglow.':integrated1100?'Нажмите «ВЗЛОМ». WebKitty выполнит запуск на этом экране.':legacy?'Нажмите «ВЗЛОМ», затем дождитесь кэша и запуска во встроенном модуле.':!original?'Нажмите «ВЗЛОМ» для запуска модуля FW '+firmware+'.':'Нажмите кнопку «ВЗЛОМ».');
-    signal((automatic?'АВТОВЗЛОМ':'ХОСТ ГОТОВ')+' · '+(demo?'ДЕМО':'FW '+firmware));
-    $('launch').textContent=automatic?'АВТО':'ВЗЛОМ';$('buttonHint').textContent=automatic?'Автовзлом включён':firmware==='14.00'?'Отдельная страница Afterglow':!original?'Модуль прошивки '+firmware:'Нажмите кнопку один раз';
-  }
-  function scheduleAutoLaunch(){
-    clearTimeout(autoTimer);autoTimer=null;
-    if(!autoEnabled()||!ready||started||finished||$('launch').disabled)return;
-    autoTimer=setTimeout(function(){autoTimer=null;if(autoEnabled()&&ready&&!started&&!finished)launch();},0);
-  }
-  function notice(text,kind){$('notice').textContent=text;$('notice').className='notice show'+(kind?' '+kind:'');}
-  function log(text,kind){if(!text||text===lastMessage)return;lastMessage=text;logs.push({text:text,kind:kind||''});if(logs.length>70)logs.shift();received++;window.hostJournal.render(logs,received);$('logCount').textContent=String(received);}
-  function updateLaunchProgress(){var completed=0;for(var n=3;n<=5;n++)if($('step'+n).className==='done')completed++;var percent=Math.round(completed/3*100);$('launchProgressFill').style.width=percent+'%';$('launchProgressValue').textContent=percent+'%';$('launchMeter').setAttribute('aria-valuenow',String(percent));$('launchProgressLabel').textContent=finished?(document.body.classList.contains('error-state')?'Запуск остановлен':'Запуск завершён'):started?'Прогресс запуска':'Прогресс запуска';}
-  function step(n,state){var el=$('step'+n);if(!el)return;el.className=state||'';el.querySelector('em').textContent=state==='done'?'Готово':state==='active'?'В работе':state==='failed'?'Ошибка':'Ожидание';if(state==='active')activeStep=n;updateLaunchProgress();}
-  function progress(percent,text){$('cacheFill').style.width=Math.max(0,Math.min(100,percent))+'%';$('cachePercent').textContent=Math.round(percent)+'%';if(text)$('cacheText').textContent=text;}
-  function stopAnimation(){document.body.classList.remove('running');clearInterval(timer);clearTimeout(warningTimer);}
-  function fail(title,description){if(finished)return;finished=true;if(integrated1100)try{sessionStorage.removeItem('mcfort9669.integrated1100.v1');}catch(e){};finishStats('failure');stopAnimation();document.body.classList.add('error-state');signal('ЗАПУСК НЕ ЗАВЕРШЁН');$('launch').textContent='Запуск\nне завершён';status('Запуск не завершён','Откройте журнал для подробностей.');step(activeStep||3,'failed');$('buttonHint').textContent='Повторный запуск заблокирован';notice('Перед новой попыткой перезапустите PS4.','error');log(description,'bad');if(window.hostErrorReport)window.hostErrorReport.fail(title,description);}
-  function cacheReady(reason){ready=true;progress(100,'Файлы готовы');$('cacheProgress').hidden=true;step(2,'done');if(started)return;if(!compatible&&!demo)return;$('launch').disabled=false;readyDisplay();if(reason)log(reason,'good');if(autoEnabled())scheduleAutoLaunch();else $('launch').focus();}
-  function complete(){if(finished)return;finished=true;if(integrated1100)try{sessionStorage.removeItem('mcfort9669.integrated1100.v1');}catch(e){};finishStats('success');if(window.hostErrorReport)window.hostErrorReport.success();stopAnimation();document.body.classList.add('done-state');signal(reused?'ВЗЛОМ УЖЕ АКТИВЕН':'GOLDHEN АКТИВЕН');$('launch').textContent=reused?'Взлом\nактивен':'Взлом\nактивирован';step(3,'done');step(4,'done');step(5,'done');status(reused?'Взлом уже активирован':'Запуск завершён',reused?'Повторное обращение не меняет статистику.':'GoldHEN — запуск подтверждён загрузчиком.');$('buttonHint').textContent='Готово';notice(demo?'Демонстрация. Реальный запуск не выполнялся.':'');log(demo?'[DEMO] Демонстрация завершена.':'[HOST] Получено итоговое подтверждение загрузчика.','good');}
-  function processLine(text){
-    if(finished||!started||typeof text!=='string')return;
-    if(text.length>400)text=text.slice(0,400);
-    var bad=/^(THREW|KPATCH-FETCH-THREW|PAYLOAD-FETCH-THREW)\b/.test(text);
-    var interesting=/^(BUILD|FW |FW-STATUS|PRIMITIVE-OK|JB-ALREADY|JB-RELAUNCH|KPATCH-BLOB|PAYLOAD-BLOB|PAYLOAD-RUN|EG-VERDICT|PROOF-SUMMARY-FINAL|THREW|KPATCH-FETCH-THREW|PAYLOAD-FETCH-THREW)\b/.test(text)||/^PROOF-(?:OK|FAIL)\s+(?:PAYLOAD-RUNNING|eg-krw-ok|kernel-table-present|kpatch-table-present|payload-table-present|.*kpatch.*|.*jailbreak.*)/i.test(text);
-    if(interesting){log(text,bad?'bad':/^PROOF-OK|PRIMITIVE-OK/.test(text)?'good':'');if(window.hostErrorReport)window.hostErrorReport.stage(text);}
-    if(/^JB-ALREADY\b/.test(text)||/^EG-VERDICT\b.*(?:kpatched=already|reused=1)\b/.test(text)){reused=true;document.body.classList.add('reused-state');$('launch').textContent='Взлом\nактивен';finishStats('reused');log('[HOST] Система уже взломана. Повторное обращение не учитывается в статистике.','warn');}
-    if(/^PRIMITIVE-OK\b/.test(text)){step(3,'done');step(4,'active');status('Выполняется системный этап','WebKit пройден. Подготавливаем систему.');}
-    if(/^PAYLOAD-BLOB\b/.test(text)){status('Подготовка GoldHEN','Файл GoldHEN прочитан. Ожидаем запуска.');}
-    if(/^PAYLOAD-RUN\b/.test(text)){step(4,'done');step(5,'active');status('Запускается GoldHEN','Ожидаем итоговое сообщение загрузчика.');}
-    if(/^PROOF-OK\s+PAYLOAD-RUNNING\b/.test(text)||/^EG-VERDICT\b.*payload_running=1\b/.test(text))payloadSeen=true;
-    if(bad){fail('Загрузчик сообщил об ошибке',text);return;}
-    if(/^PROOF-SUMMARY-FINAL\b/.test(text)){
-      if(payloadSeen){if(/\bfail=[1-9]/.test(text))log('В журнале есть предупреждения: проверьте результат на консоли.','warn');complete();}
-      else fail('Запуск не подтверждён','Загрузчик закончил работу без подтверждённого запуска GoldHEN. Смотрите журнал.');
-    }
-  }
-  function updateClock(){var seconds=Math.floor((Date.now()-startTime)/1000);$('elapsed').textContent=('0'+Math.floor(seconds/60)).slice(-2)+':'+('0'+seconds%60).slice(-2);}
-  function startDemo(){var events=[['PRIMITIVE-OK',1500],['PROOF-OK eg-krw-ok',3000],['PAYLOAD-BLOB file=goldhen.bin bytes=293120',4200],['PAYLOAD-RUN pthread_create=0',5600],['PROOF-OK PAYLOAD-RUNNING rc=0',6500],['EG-VERDICT payload_running=1',6800],['PROOF-SUMMARY-FINAL pass=54 fail=0',7500]];for(var i=0;i<events.length;i++)(function(e){setTimeout(function(){processLine(e[0]);},e[1]);})(events[i]);}
-  function launch(){
-    clearTimeout(autoTimer);autoTimer=null;
-    if(started)return;
-    if(!demo&&!compatible){notice('Для этой прошивки нет проверенного встроенного модуля. На компьютере оформление доступно с ?demo=1.','warn');return;}
-    if(!ready){notice('Дождитесь полного сохранения кэша.','warn');return;}
-    if(!demo&&(lapse||poops||legacy)&&!integrated1100){
-      // These separate upstream modules have their own UI and outcome. The root
-      // statistics must not record a successful or failed attempt without proof.
-      started=true;
-      var target=lapse?'rawgame4/run_lapse.html':poops?'rawgame4/run_poops.html':'webkitty/index.html?source=mcfort9669';
-      if(legacy&&firmware==='11.00'){
-        try{
-          // On the first v11.6 launch use CSSFontFace + Lapse for FW 11.00.
-          // A later choice made inside WebKitty remains under the user's control.
-          if(localStorage.getItem('mcfort9669.1100.webkitty.pref.v11.6')!=='set'){
-            localStorage.setItem('exploitChain','4'); // CSSFontFace + Lapse
-            localStorage.setItem('mcfort9669.1100.webkitty.pref.v11.6','set');
-          }
-        }catch(e){}
-      }
-      if(lapse||poops){try{sessionStorage.setItem('mcfort9669.route.once',target);}catch(e){started=false;notice('Не удалось подготовить запуск модуля: хранилище браузера недоступно.','error');return;}}
-      location.href=target;
-      return;
-    }
-    window.hostPanels.close(false);window.hostJournal.close();started=true;if(!demo&&window.hostErrorReport)window.hostErrorReport.start(integrated1100?'WebKitty':'MCFORT9669');beginAttempt();startTime=Date.now();$('launch').disabled=true;document.body.classList.add('running');signal('ЗАПУСК · '+(demo?'ДЕМО':'FW '+firmware));$('launch').textContent='Взлом\nв процессе…';$('buttonHint').textContent='Не нажимайте повторно';status('Выполняется ВЗЛОМ','Выполняется WebKit. Пожалуйста, подождите.');step(3,'active');log(demo?'[DEMO] Только анимация и тестовые статусы.':'[HOST] Запуск цепочки для PS4 '+firmware+'.');timer=setInterval(updateClock,1000);
-    warningTimer=setTimeout(function(){if(!finished)notice('Запуск длится дольше обычного. Не запускайте вторую копию.','warn');},120000);
-    if(demo){startDemo();return;}
-    if(firmware==='14.00'){try{sessionStorage.setItem('mcfort9669.afterglow14.launch','1');location.href='afterglow/index.html';}catch(e){fail('Невозможно открыть Afterglow','Хранилище браузера недоступно: '+String(e));}return;}
-    if(integrated1100){
-      try{
-        localStorage.setItem('exploitChain','4'); // CSSFontFace + Lapse on 11.00
-        localStorage.setItem('bareboneJB','false');
-        sessionStorage.setItem('mcfort9669.integrated1100.v1','1');
-      }catch(e){fail('Ошибка подготовки','Браузер не сохранил состояние запуска WebKitty: '+String(e));return;}
-    }
-    frame=document.createElement('iframe');frame.className=integrated1100?'engine-frame unified-webkitty-frame':'engine-frame';frame.title='PS4 '+firmware+' engine';
-    frame.src=integrated1100?'webkitty/index.html?source=mcfort9669':'engine/launch.html?log=1';
-    $('engineMount').appendChild(frame);
-  }
-  window.addEventListener('message',function(e){
-    if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!e.data)return;
-    if(integrated1100&&e.data.type==='mcfort-webkitty-bridge'){
-      if(finished)return;
-      var line=String(e.data.line||'').slice(0,300),stage=e.data.stage;
-      if(stage==='cache'){if(e.data.percent>=0){$('cacheProgress').hidden=false;progress(e.data.percent,'КЭШ WEBKITTY');}status('Подготовка WebKitty',line||'Сохраняем модуль FW 11.00.');return;}
-      if(stage==='ready'){$('cacheProgress').hidden=true;log('[WEBKITTY] '+line,'good');status('WebKitty готов','Цепочка CSSFontFace + Lapse для FW 11.00.');return;}
-      if(stage==='retry'){log('[WEBKITTY] '+line,'warn');status('Повтор WebKitty','После перезагрузки страницы модуль повторит попытку.');return;}
-      if(stage==='start'){log('[WEBKITTY] '+line);status('Выполняется ВЗЛОМ','WebKitty работает внутри общего экрана.');return;}
-      if(stage==='error'){fail('Ошибка WebKitty',line||'Встроенный модуль остановился.');return;}
-      if(stage==='success'){log('[WEBKITTY] '+line,'good');complete();return;}
-      if(stage==='line'){
-        log(line,/^\[-\]/.test(line)?'bad':'');
-        if(/UAF Achieved|Found UAF|Achieved ARW/.test(line)){step(3,'done');step(4,'active');status('Выполняется системный этап','WebKit пройден. Подготавливаем систему.');}
-        if(/kpatch|kernel patch|Created bin thread/i.test(line)){step(4,'done');step(5,'active');status('Запускается GoldHEN','Ожидаем итоговое сообщение загрузчика.');}
-      }
-      return;
-    }
-    if(e.data.type!=='personal-host-status')return;
-    if(e.data.error){fail('Ошибка модуля',String(e.data.error));return;}
-    if(e.data.line)processLine(e.data.line);
-  });
-  $('launch').addEventListener('click',launch);
-  document.addEventListener('host-autostart-change',function(){if(started||finished)return;clearTimeout(autoTimer);autoTimer=null;if(ready){readyDisplay();scheduleAutoLaunch();}else if(autoEnabled()){$('buttonHint').textContent='Автовзлом включён · ждём файлы';}});
-  $('journalToggle').addEventListener('click',function(){journal($('journal').hidden);});
-  $('journalClose').addEventListener('click',function(){journal(false);});
-  window.addEventListener('keydown',function(e){if((e.key==='Escape'||e.keyCode===27)&&!$('journal').hidden)journal(false);});
-  function init(){
-    readStats();step(1,'active');if(window.hostErrorReport)window.hostErrorReport.restore();
-    if(demo){$('demoBanner').hidden=false;step(1,'done');cacheReady('[DEMO] Кэш и прошивка имитируются. Нажмите «ВЗЛОМ».');return;}
-    if(!ua){step(1,'failed');status('Откройте хост на PS4','Точный список прошивок откройте в «Гайды» → «Поддержка прошивок».');$('buttonHint').textContent='';$('launch').disabled=false;log('[HOST] Браузер PS4 не обнаружен. Запуск отключён.','warn');return;}
-    $('fwBadge').textContent='FW '+firmware;
-    if(!compatible){step(1,'failed');status('Прошивка не поддерживается','Обнаружена FW '+firmware+'. Нет модуля и подтверждённого GoldHEN для этой версии. Список — в гайдах.');notice('Взлом отключён. Не запускайте модуль от другой прошивки.','error');return;}
-    step(1,'done');step(2,'active');log('[HOST] Обнаружена PS4 с прошивкой '+firmware+'. Модуль: '+(original?'MCFORT9669':lapse?'Lapse':poops?'Poops':'WebKitty')+'.','good');
-    if(!cache){status('Офлайн-кэш недоступен','Браузер не предоставил AppCache. Установка офлайн-хоста не подтверждена.');notice('Откройте страницу в штатном браузере PS4. Если AppCache недоступен, этот комплект нельзя считать сохранённым офлайн.','error');step(2,'failed');return;}
-    if(cache.status===1)cacheReady('[CACHE] Найден сохранённый офлайн-хост.');
-    else if(cache.status===4){status('Обновление кэша готово','Закройте и снова откройте браузер.');notice('Новая версия загружена. Перезапустите браузер.');try{cache.swapCache();}catch(e){log('[CACHE] '+e.message,'warn');}}
-    else{$('cacheProgress').hidden=false;status('Загрузка файлов','Дождитесь окончания загрузки. Интернет пока нужен.');if(autoEnabled())$('buttonHint').textContent='Автовзлом включён · ждём файлы';}
-    cache.addEventListener('checking',function(){if(!started&&ready)log('[CACHE] Проверка обновлений.');});
-    cache.addEventListener('downloading',function(){if(started){log('[CACHE] Обновление скачивается; примените его после перезапуска браузера.','warn');return;}clearTimeout(autoTimer);autoTimer=null;ready=false;signal('');$('launch').disabled=true;$('cacheProgress').hidden=false;step(2,'active');status('Загрузка файлов','Сохраняем файлы для автономной работы. Не закрывайте страницу.');});
-    cache.addEventListener('progress',function(e){if(started)return;if(e.lengthComputable&&e.total)progress(Math.min(99,e.loaded/e.total*100),'СОХРАНЕНИЕ ФАЙЛОВ');else{$('cachePercent').textContent='…';}});
-    cache.addEventListener('cached',function(){cacheReady('[CACHE] Все файлы сохранены.');notice('Файлы готовы. Закройте браузер и откройте хост без интернета.');});
-    cache.addEventListener('noupdate',function(){cacheReady('[CACHE] Сохранённая версия актуальна.');});
-    cache.addEventListener('updateready',function(){if(started){log('[CACHE] Новая версия готова. Примените после завершения и перезапуска браузера.','warn');return;}clearTimeout(autoTimer);autoTimer=null;ready=false;signal('');$('launch').disabled=true;status('Обновление кэша готово','Закройте и снова откройте браузер.');notice('Новая версия загружена. Перезапустите браузер.');try{cache.swapCache();}catch(e){log('[CACHE] '+e.message,'warn');}});
-    cache.addEventListener('error',function(){if(started){log('[CACHE] Проверка обновления недоступна; текущий запуск продолжается.','warn');return;}if(cache.status===1||ready){cacheReady('[CACHE] Обновление недоступно. Используется сохранённая версия.');}else{status('Не удалось сохранить кэш','Проверьте интернет и комплект файлов хоста.');step(2,'failed');notice('Проверьте размещение файлов. Подробности — в инструкции.','error');}});
-    cache.addEventListener('obsolete',function(){if(!started){clearTimeout(autoTimer);autoTimer=null;ready=false;signal('');$('launch').disabled=true;step(2,'failed');status('Кэш хоста удалён','Манифест больше недоступен на сервере. Восстановите комплект файлов и установите кэш заново.');}});
-  }
-  init();
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);},cache=window.applicationCache;
+var match=/PlayStation 4[ /](\d{1,2}\.\d{2})\b/i.exec(navigator.userAgent);
+var fw=match?match[1]:null,route=window.hostFirmware.route(fw);
+var ready=false,started=false,finished=false,frame=null,clock=null,startAt=0,autoTimer=null;
+var entries=[],received=0,last='',stats={success:0,failure:0,interrupted:0,pending:null};
+var statsKey='alizhon.ps4.'+fw+'.stats.v1',runId=null,statsSaved=true;
+var targets={doublefree:'ran/doublefree/index.html',psfree:'ran/psfree/index.html',badhoist:'ran/badhoist/index.html',wobkot:'ran/wobkot/index.html'};
+function number(n){return typeof n==='number'&&isFinite(n)&&n>=0?Math.min(999999,Math.floor(n)):0;}
+function drawStats(){var total=stats.success+stats.failure;$('successCount').textContent=stats.success;$('failureCount').textContent=stats.failure;$('interruptedCount').textContent=stats.interrupted;$('successRate').textContent=total?Math.round(100*stats.success/total)+'%':'—';$('rateDetail').textContent=total?stats.success+' из '+total+' завершённых':'Нет завершённых попыток';$('statsHint').textContent=statsSaved?'На этой PS4':'Сохранение недоступно';}
+function saveStats(){try{localStorage.setItem(statsKey,JSON.stringify(stats));}catch(e){statsSaved=false;}drawStats();}
+function loadStats(){try{var s=JSON.parse(localStorage.getItem(statsKey)||'null');if(s){stats.success=number(s.success);stats.failure=number(s.failure);stats.interrupted=number(s.interrupted);stats.pending=s.pending&&typeof s.pending.id==='string'?s.pending:null;}}catch(e){statsSaved=false;}if(route&&stats.pending){stats.interrupted=number(stats.interrupted+1);stats.pending=null;saveStats();}drawStats();}
+function begin(){runId=String(Date.now())+'-'+Math.random();stats.pending={id:runId,at:Date.now()};saveStats();}
+function record(result){if(!runId)return;if(stats.pending&&stats.pending.id===runId)stats.pending=null;if(result==='ok')stats.success=number(stats.success+1);else stats.failure=number(stats.failure+1);runId=null;saveStats();}
+function status(title,detail){$('statusTitle').textContent=title;$('statusDescription').textContent=detail;}
+function signal(text){$('hostSignal').hidden=!text;document.body.classList.toggle('signal-ready',!!text);if(text)$('hostSignalText').textContent=text;}
+function notice(text,kind){$('notice').textContent=text;$('notice').className='notice'+(text?' show':'')+(kind?' '+kind:'');}
+function step(n,state){var el=$('step'+n);el.className=state||'';el.querySelector('em').textContent=state==='done'?'Готово':state==='active'?'В работе':state==='failed'?'Ошибка':'Ожидание';var count=0;for(var i=3;i<=5;i++)if($('step'+i).className==='done')count++;var p=Math.round(count*100/3);$('launchProgressFill').style.width=p+'%';$('launchProgressValue').textContent=p+'%';$('launchMeter').setAttribute('aria-valuenow',p);}
+function log(msg,kind){if(!msg)return;msg=String(msg).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').slice(0,350).trim();if(!msg||msg===last)return;last=msg;entries.push({text:msg,kind:kind||''});if(entries.length>70)entries.shift();received++;window.hostJournal.render(entries,received);$('logCount').textContent=received;}
+function progress(p,label){p=Math.max(0,Math.min(100,Math.round(p)));$('cacheFill').style.width=p+'%';$('cachePercent').textContent=p+'%';if(label)$('cacheText').textContent=label;}
+function autoEnabled(){return window.hostPreferences.autoStartEnabled();}
+function scheduleAuto(){clearTimeout(autoTimer);if(autoEnabled()&&ready&&!started&&route)autoTimer=setTimeout(launch,350);}
+function readyDisplay(){status('Готово к запуску',autoEnabled()?'Автоматический запуск начнётся после загрузки файлов.':'Нажмите «ВЗЛОМ» для FW '+fw+'.');signal((autoEnabled()?'АВТОВЗЛОМ':'ХОСТ ГОТОВ')+' · FW '+fw);$('launch').textContent=autoEnabled()?'АВТО':'ВЗЛОМ';$('buttonHint').textContent=autoEnabled()?'Автовзлом включён':'Один запуск за раз';}
+function cacheReady(text){if(started)return;ready=true;$('cacheProgress').hidden=true;progress(100,'Файлы готовы');step(2,'done');$('launch').disabled=false;readyDisplay();log(text,'good');scheduleAuto();}
+function cacheFailed(text){if(started)return;ready=false;clearTimeout(autoTimer);$('launch').disabled=true;step(2,'failed');status('Офлайн-файлы не готовы',text);notice('Проверьте соединение и обновите страницу.','error');log(text,'bad');}
+function clockTick(){var s=Math.floor((Date.now()-startAt)/1000);$('elapsed').textContent=('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2);}
+function complete(reused){if(finished)return;finished=true;record(reused?'reused':'ok');clearInterval(clock);document.body.classList.remove('running');document.body.classList.add('done-state');for(var i=3;i<=5;i++)step(i,'done');$('launch').textContent='ГОТОВО';$('buttonHint').textContent=reused?'Взлом уже был активен':'Запуск завершён';status(reused?'Взлом уже активен':'Запуск завершён',reused?'Повторный запуск не добавлен в счётчик.':'Движок сообщил об успешном выполнении. Проверьте GoldHEN на консоли.');signal(reused?'ВЗЛОМ УЖЕ АКТИВЕН':'ЗАПУСК ЗАВЕРШЁН');notice(reused?'GoldHEN уже запущен.':'Цепочка завершила запуск.','');log(reused?'Повторное обращение не изменило статистику.':'Движок подтвердил завершение запуска.','good');}
+function fail(text){if(finished)return;finished=true;record('fail');clearInterval(clock);document.body.classList.remove('running');document.body.classList.add('error-state');var stage=$('step5').className==='active'?5:$('step4').className==='active'?4:3;step(stage,'failed');$('launch').textContent='ОШИБКА';$('buttonHint').textContent='Повторный запуск заблокирован';status('Запуск не завершён','Откройте журнал для подробностей.');signal('ЗАПУСК НЕ ЗАВЕРШЁН');notice('Перед повторной попыткой перезапустите PS4.','error');log(text,'bad');}
+function launch(){clearTimeout(autoTimer);if(!route||!ready||started)return;started=true;begin();window.hostPanels.close(false);window.hostJournal.close();$('launch').disabled=true;document.body.classList.add('running');$('launch').textContent='В ПРОЦЕССЕ';$('buttonHint').textContent='Дождитесь результата';signal('ЗАПУСК · FW '+fw);status('Выполняется взлом','Запускается цепочка '+route+'.');step(3,'active');log('Запуск '+route+' для FW '+fw);startAt=Date.now();clock=setInterval(clockTick,1000);
+ frame=document.createElement('iframe');frame.title='PS4 WEBKIT '+route;frame.className='engine-frame';frame.style.cssText='position:absolute;width:1px;height:1px;left:-9999px;top:-9999px;border:0';frame.onerror=function(){fail('Не удалось открыть цепочку '+route);};frame.src=targets[route];$('engineMount').appendChild(frame);
+}
+window.addEventListener('message',function(e){if(!started||finished||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!e.data)return;var types={doublefree:'statusG2',psfree:'statusPSFree',badhoist:'status672',wobkot:'statusWobkot'};if(e.data.type!==types[route])return;var msg=String(e.data.msg||'').replace(/<[^>]*>/g,'').slice(0,350);log(msg,e.data.cls==='error'?'bad':'');if(/Achieved ARW|WebKit.*succeed|PSFree.*succeed|Primitive|Entrypoint succeeded|Exploit Setup complete|corrupted/i.test(msg)&&$('step3').className==='active'){step(3,'done');step(4,'active');status('Системный этап','Браузерный этап пройден.');}if(/Achieved jailbreak|Kernel exploit succeeded|Initiate jailbreak|bin thread|GoldHEN|Homebrew Enabler/i.test(msg)&&$('step4').className==='active'){step(4,'done');step(5,'active');status('Загрузка GoldHEN','Ожидаем итогового подтверждения.');}
+ if(e.data.final){if(e.data.final==='ok'||e.data.final===true&&/HOST-GOLDHEN-DONE|Homebrew Enabler loaded|GoldHEN.*Loaded|Already jailbroken/i.test(msg))complete(/Already jailbroken|GoldHEN is Already Loaded/i.test(msg));else fail(msg||'Цепочка остановилась без подтверждения GoldHEN.');}
+});
+$('launch').addEventListener('click',launch);
+$('journalToggle').addEventListener('click',function(){var open=$('journal').hidden;if(open)window.hostPanels.close(false);$('journal').hidden=!open;$('journalToggle').setAttribute('aria-expanded',open?'true':'false');if(open)$('journalClose').focus();});
+$('journalClose').addEventListener('click',function(){window.hostJournal.close();$('journalToggle').focus();});
+document.addEventListener('host-autostart-change',function(){if(started)return;if(ready){readyDisplay();scheduleAuto();}else if(autoEnabled())$('buttonHint').textContent='Автовзлом включён · ждём файлы';});
+loadStats();step(1,'active');if(!fw){step(1,'failed');status('Откройте хост на PS4','Версия прошивки определяется на консоли.');$('buttonHint').textContent='Запуск только на PS4';log('Браузер PS4 не обнаружен.','warn');return;}
+$('fwBadge').textContent='FW '+fw;
+if(!route){step(1,'failed');status('Прошивка не поддерживается','Для FW '+fw+' нет подходящей цепочки в этом комплекте.');notice('Используйте только цепочку для своей прошивки.','error');return;}
+step(1,'done');step(2,'active');log('Обнаружена PS4 FW '+fw+' · '+route,'good');if(!cache){cacheFailed('AppCache недоступен в этом браузере.');return;}
+cache.addEventListener('downloading',function(){if(started)return;ready=false;clearTimeout(autoTimer);signal('');$('launch').disabled=true;step(2,'active');$('cacheProgress').hidden=false;status('Сохраняем офлайн-файлы','Дождитесь завершения загрузки.');});
+cache.addEventListener('progress',function(e){if(!started&&e.lengthComputable&&e.total)progress(Math.min(99,e.loaded/e.total*100),'Сохранение файлов');});
+cache.addEventListener('cached',function(){cacheReady('Кэш установлен.');});
+cache.addEventListener('noupdate',function(){cacheReady('Кэш актуален.');});
+cache.addEventListener('updateready',function(){if(started){log('Обновление готово; перезапустите браузер после запуска.','warn');return;}ready=false;clearTimeout(autoTimer);$('launch').disabled=true;try{cache.swapCache();}catch(e){}status('Обновление готово','Закройте и заново откройте браузер PS4.');notice('Файлы обновились. Перезапустите браузер.','warn');});
+cache.addEventListener('error',function(){if(started)return;if(cache.status===cache.IDLE)cacheReady('Используется сохранённый кэш.');else cacheFailed('Ошибка сохранения офлайн-файлов.');});
+cache.addEventListener('obsolete',function(){cacheFailed('Манифест удалён с сервера.');});
+if(cache.status===cache.IDLE)cacheReady('Используется сохранённый кэш.');else if(cache.status===cache.UPDATEREADY){try{cache.swapCache();}catch(e){}status('Обновление готово','Перезапустите браузер.');}else{$('cacheProgress').hidden=false;status('Проверяем офлайн-файлы','Дождитесь установки кэша.');}
 })();

@@ -37,47 +37,30 @@
   $('consoleInput').addEventListener('input',function(){prefs.name=validName(this.value)||'PS4';$('consoleLabel').textContent=prefs.name;$('infoConsole').textContent=prefs.name;save();});
   $('creditInput').addEventListener('input',function(){prefs.credit=validCredit(this.value);$('footerCredit').textContent=prefs.credit;save();});
   $('creditChoice').addEventListener('change',function(){prefs.showCredit=this.value==='hide'?'hide':'show';apply();save();});
-  var fw1100=/PlayStation 4[ \/]11\.00\b/i.test(navigator.userAgent);
-  $('module1100Row').hidden=!fw1100;
-  if(fw1100){
-    $('module1100Choice').value=window.hostFirmware.route('11.00');
-    $('module1100Choice').addEventListener('change',function(){
-      if(document.body.classList.contains('running')){this.value=window.hostFirmware.route('11.00');$('settingsNote').textContent='Дождитесь завершения запуска перед сменой модуля.';return;}
-      try{localStorage.setItem('mcfort9669.1100.module.v1',this.value==='lapse'?'lapse':'webkitty');location.reload();}
-      catch(e){this.value=window.hostFirmware.route('11.00');$('settingsNote').textContent='Не удалось сохранить выбор модуля. Проверьте хранилище браузера.';}
-    });
-  }
   var guideItems=[
-    ['Поддержка прошивок','Хост определяет версию автоматически. Поддерживаются только эти версии PS4: '+window.hostFirmware.fullList+' Если версия не указана, взлом блокируется.'],
-    ['Как пользоваться хостом','Откройте хост на поддерживаемой PS4. Прошивка определяется автоматически; на FW 11.00 WebKitty отображается в главном экране; для остальных старых версий используется отдельный модуль. На 14.00 используется отдельная страница Afterglow. Дождитесь готовности файлов и нажмите «ВЗЛОМ». Для старых прошивок после перехода в отдельный модуль дождитесь его кэша и нажмите кнопку запуска там. Для автоматического открытия модуля включите AUTO. Версию GoldHEN для обнаруженной прошивки показывает кнопка вверху. Состояние отображается справа. Пока идёт запуск, браузер может временно не обновлять изображение.'],
-    ['Обновление и работа без интернета','После загрузки содержимого папки HOST в корень сайта откройте хост на PS4 с интернетом. GitHub Pages может до 10 минут отдавать старый манифест. Дождитесь сообщения об обновлении кэша, полностью закройте браузер и откройте хост снова. Проверьте версию 11.9 в разделе «Информация», затем тестируйте офлайн по той же закладке.'],
-    ['Если запуск не завершился','Откройте «Информация» → «Журнал запуска». Сообщения прокручиваются внутри окна журнала. Ошибка attempt-ceiling означает исчерпание попыток браузерного этапа; точную причину она не указывает. Перед новой попыткой следуйте сообщению хоста о перезапуске PS4.'],
-    ['Счётчики, оформление и демо','Счётчики и настройки, включая AUTO, хранятся в этом браузере. Очистка данных сайта может их удалить. Незавершённый запуск учитывается отдельно при следующем посещении. Успешность считается по завершённым попыткам: успешные / (успешные + неуспешные). Шкала запуска отражает подтверждённые этапы, а не оставшееся время. На компьютере добавьте ?demo=1 к адресу: это показ интерфейса без реального запуска и изменения счётчиков.']
-    ,['Как не обновить прошивку случайно','1. В «Настройки → Система → Автоматические загрузки» снимите отметку «Файлы обновления системного программного обеспечения».\n2. В «Настройки → Настройки энергосбережения → Выбрать функции, доступные в режиме покоя» отключите «Сохранить подключение к Интернету».\n3. Не подтверждайте предложения обновить системное ПО, в том числе при запуске игры. После сохранения кэша используйте хост без интернета. Это не блокировка обновлений средствами сайта.']
-    ,['PSN и риск блокировки','Не используйте читы в сетевых играх и не обходите ограничения PSN. Sony может заблокировать аккаунт или консоль за нарушение условий. Хост не скрывает модификацию и не гарантирует защиту от бана. Для автономного использования не входите в PSN и после сохранения кэша отключайте интернет. Интернет для загрузки хоста и вход в PSN — разные действия.']
+    ['Поддержка прошивок','Поддерживаемые прошивки: '+window.hostFirmware.fullList+'. Для диапазона Wobkot используются офсеты исходного движка; работу конкретной версии проверяйте на консоли.'],
+    ['Как запустить','Откройте хост на PS4. Дождитесь завершения загрузки офлайн-файлов и нажмите «ВЗЛОМ». Кнопка AUTO запускает ту же цепочку после готовности файлов. Этапы и журнал показывают сообщения движка.'],
+    ['Офлайн и обновление','После установки кэша закройте браузер и откройте ту же страницу без интернета. После обновления файлов на сервере дождитесь сообщения о новой версии и перезапустите браузер.'],
+    ['Счётчики','Статистика хранится в браузере PS4. Успех учитывается после финального подтверждения цепочки. При закрытии страницы во время запуска попытка станет незавершённой при следующем посещении. Очистка данных сайта сбросит счётчики.'],
+    ['Если произошла ошибка','Посмотрите журнал запуска. Перед повторной попыткой перезапустите PS4. Обновите кэш, если браузер сообщает об отсутствии файла.']
   ];
   function close(restore){$('extras').hidden=true;var ids=['guidesOpen','settingsOpen','infoOpen','goldhenNews'];for(var i=0;i<ids.length;i++)$(ids[i]).setAttribute('aria-expanded','false');if(restore&&returnFocus)returnFocus.focus();}
   function info(){
-    var match=navigator.userAgent.match(/PlayStation 4[ /]([\d.]+)/i),demo=/(?:\?|&)demo=1(?:&|$)/.test(location.search);
+    var match=navigator.userAgent.match(/PlayStation 4[ /]([\d.]+)/i);
     $('infoFirmwareList').textContent=window.hostFirmware.fullList;
-    $('infoMode').textContent=demo?'Демо · запуск имитируется':match?'PS4 · прошивка '+match[1]:'Браузер компьютера / телефона';
+    $('infoMode').textContent=match?'PS4 · прошивка '+match[1]:'Браузер компьютера / телефона';
     var cache=window.applicationCache,names=['Пока не сохранён','Кэш доступен','Проверка обновления','Загрузка файлов','Готово обновление','Кэш удалён'];
-    $('infoCache').textContent=demo?'В демо не проверяется':cache?(names[cache.status]||'Статус неизвестен'):'AppCache недоступен';
+    $('infoCache').textContent=cache?(names[cache.status]||'Статус неизвестен'):'AppCache недоступен';
   }
   function open(view,button,title){window.hostJournal.close();close(false);returnFocus=$(button);$(button).setAttribute('aria-expanded','true');$('extrasTitle').textContent=title;var views=['guidesView','settingsView','newsView','infoView'];for(var i=0;i<views.length;i++)$(views[i]).hidden=views[i]!==view;if(view==='infoView')info();$('extras').hidden=false;$('extrasClose').focus();}
   for(var i=0;i<guideItems.length;i++)(function(item,index){var wrap=document.createElement('div'),b=document.createElement('button'),p=document.createElement('p');wrap.className='guide-item';b.className='guide-toggle';b.type='button';b.textContent=item[0];b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','guide'+index);p.id='guide'+index;p.className='guide-body';p.textContent=item[1];p.hidden=true;b.addEventListener('click',function(){var willOpen=p.hidden,buttons=$('guideList').querySelectorAll('button'),texts=$('guideList').querySelectorAll('p');for(var j=0;j<buttons.length;j++){buttons[j].setAttribute('aria-expanded','false');texts[j].hidden=true;}p.hidden=!willOpen;b.setAttribute('aria-expanded',willOpen?'true':'false');});wrap.appendChild(b);wrap.appendChild(p);$('guideList').appendChild(wrap);})(guideItems[i],i);
   function goldhenInfo(){
-    var m=navigator.userAgent.match(/PlayStation 4[ \/]([\d.]+)/i),fw=m?m[1]:null;
-    var data=window.hostFirmware.payload(fw),button=$('goldhenNews');
-    var label=data.route?data.name+(data.version?' '+data.version:''):'GoldHEN · FW AUTO';
-    if(fw&&!data.route)label='GoldHEN · FW '+fw;
-    button.textContent=label;button.setAttribute('aria-label','Информация о '+label+(fw?' для PS4 FW '+fw:''));
-    $('goldhenIntro').textContent=fw?(data.route?'PS4 FW '+fw+' · '+label:'PS4 FW '+fw+' · модуль не поддерживается'):'GoldHEN и поддерживаемые прошивки PS4';
-    if(!fw){$('goldhenDetails').textContent='Поддерживаемые версии: '+window.hostFirmware.fullList;$('goldhenNote').textContent='Откройте хост на PS4, чтобы увидеть выбранный для неё модуль и версию GoldHEN.';return label;}
-    if(!data.route){$('goldhenDetails').textContent='Эта прошивка отсутствует в комплекте. Взлом заблокирован. Поддерживаются: '+window.hostFirmware.fullList;$('goldhenNote').textContent='Не используйте файлы от другой прошивки.';return label;}
-    var chain=data.route==='webkitty'?'WebKitty':data.route==='lapse'?'RawGame4 Lapse':data.route==='poops'?'RawGame4 Poops':data.route==='afterglow'?'Afterglow':'MCFORT9669';
-    $('goldhenDetails').textContent='Определена прошивка '+fw+'. Цепочка: '+chain+'. Выбранный файл: '+(data.name==='GoldHEN'?'GoldHEN '+data.version:data.name)+'.';
-    $('goldhenNote').textContent=data.route==='webkitty'?'В WebKitty по умолчанию выбран GoldHEN 2.4b18.13. Если вы изменили HEN или его версию в отдельном модуле, кнопка показывает сохранённый выбор после возвращения на главную страницу.':data.route==='lapse'||data.route==='poops'?'RawGame4 содержит GoldHEN 2.4b18.10 для этого маршрута. Версию определили по совпадению файла payload.bin с одноимённым файлом в комплекте WebKitty.':data.route==='afterglow'?'Для FW 14.00 используется Afterglow и GoldHEN 2.4b18.13. При ошибке следуйте сообщению отдельного модуля.':'Для FW '+fw+' используется GoldHEN 2.4b18.13 из этого комплекта.';
+    var m=navigator.userAgent.match(/PlayStation 4[ \/](\d{1,2}\.\d{2})\b/i),fw=m?m[1]:null;
+    var route=window.hostFirmware.route(fw),label='GoldHEN · PS4 WEBKIT';
+    $('goldhenNews').textContent=label;
+    $('goldhenIntro').textContent=fw?'PS4 FW '+fw+' · '+(route||'цепочка не найдена'):'Откройте хост на PS4';
+    $('goldhenDetails').textContent=route?'Загружается GoldHEN. Цепочка: '+route+'.':'Прошивка не определена или не поддерживается.';
+    $('goldhenNote').textContent='Версию GoldHEN этот архив не подтверждает; проверьте её на консоли после запуска.';
     return label;
   }
   goldhenInfo();window.addEventListener('pageshow',goldhenInfo);
