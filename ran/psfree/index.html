@@ -33,15 +33,14 @@
 
     // Трансляция статуса в родительский хост через postMessage
     (function() {
-        var FINAL_OK  = /Homebrew Enabler loaded|Already jailbroken/i;
-        var FINAL_ERR = /Please restart console and try again|DieError:|Failed to load HEN|Unsupported FW/i;
+        var FINAL_OK  = /Kernel exploit succeeded|PSFree.*exploit.*AIO|Already jailbroken/i;
+        var FINAL_ERR = /Please restart console and try again|DieError:/i;
         function relay(el) {
             if (!el || window.parent === window) return;
             var observer = new MutationObserver(function() {
                 try {
-                    var node = el.lastChild;
-                    if (node && node.nodeType === 1 && node.tagName === 'BR') node = node.previousSibling;
-                    var last = node ? (node.textContent || '').trim() : '';
+                    var lines = el.textContent.split('\n').filter(function(l){ return l.trim(); });
+                    var last = lines[lines.length - 1] || el.textContent.trim();
                     var fin = FINAL_OK.test(last) || FINAL_ERR.test(last);
                     var payload = { type: 'statusPSFree', msg: last, cls: '' };
                     if (fin) payload.final = true;

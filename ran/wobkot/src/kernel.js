@@ -651,7 +651,6 @@ async function kernel_main() {
     notify('Jailbroken !!');
 
     await post_jailbreak();
-    logger.info('HOST-GOLDHEN-DONE');
   }
 
   logger.info('===END===');
