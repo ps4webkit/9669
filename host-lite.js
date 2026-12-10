@@ -2,20 +2,13 @@
   'use strict';
 
   var root = document.documentElement;
-  var key = 'mcfort-ps4-host-v1';
+  var key = 'mcfort-ps4-host-lite-v1';
   var frame = null;
   var running = false;
   var finished = false;
   var launched = false;
   var messageType = '';
   var lastMessage = '';
-  var wobkotPhase = '';
-  var payloadRan = false;
-  var wobkotTimer = null;
-  var wobkotLog = null;
-  var wobkotOffset = 0;
-  var originalFinal = false;
-  var cache = window.applicationCache;
   var ua = navigator.userAgent || '';
   var match = ua.match(/PlayStation 4[ \/]([\d.]+)/i);
   var firmware = match ? match[1] : null;
@@ -32,6 +25,15 @@
     if (loaded && loaded.counts && loaded.counts.length === 3) {
       for (i = 0; i < 3; i++) loaded.counts[i] = Math.max(0, parseInt(loaded.counts[i], 10) || 0);
       prefs = loaded;
+    } else {
+      // Keep the user's appearance while dropping counts from the previous
+      // version, which could mark an already completed launch as unfinished.
+      var previous = JSON.parse(localStorage.getItem('mcfort-ps4-host-v1') || 'null');
+      if (previous) {
+        for (var prop in defaults) {
+          if (defaults.hasOwnProperty(prop) && prop !== 'counts' && prop !== 'pending' && typeof previous[prop] === 'string') prefs[prop] = previous[prop];
+        }
+      }
     }
   } catch (e) {}
 
@@ -60,10 +62,7 @@
   function status(title, detail) { label('statusTitle', title); label('statusDescription', detail); }
   function log(message, cls) {
     if (!message) return;
-    var temp = document.createElement('div');
-    // A verbose exploit log must not grow the visible host's DOM without bound.
-    temp.innerHTML = String(message).slice(-1400).replace(/<br\s*\/?\s*>/gi, '\n').replace(/<\/p>/gi, '\n');
-    var plain = (temp.textContent || temp.innerText || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var plain = String(message).slice(-500).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
     if (!plain || plain === lastMessage) return;
     lastMessage = plain;
     var box = by('log');
@@ -72,9 +71,9 @@
     line.className = cls === 'error' || cls === 'bad' ? 'bad' : cls === 'success' || cls === 'ok' ? 'good' : cls === 'warn' ? 'warn' : '';
     line.textContent = new Date().toLocaleTimeString('ru-RU') + ' · ' + plain;
     box.appendChild(line);
-    while (box.children.length > 24) box.removeChild(box.firstChild);
+    while (box.children.length > 12) box.removeChild(box.firstChild);
     label('logCount', box.children.length); label('journalCount', box.children.length);
-    label('logRange', 'Показаны последние сообщения (до 24)');
+    label('logRange', 'Показаны последние сообщения (до 12)');
     box.scrollTop = box.scrollHeight;
   }
   function end(success, detail, title) {
@@ -88,7 +87,6 @@
     status(title || (success ? 'GoldHEN загружен' : 'Запуск не удался'), detail);
     log(detail, success ? 'success' : 'error');
     label('notice', success ? 'Проверьте GoldHEN на консоли.' : 'Перезагрузите PS4 перед новой попыткой.');
-    if (wobkotTimer) { clearInterval(wobkotTimer); wobkotTimer = null; }
     // The exploit frame stays alive: removing it may interrupt its payload.
   }
   function route() {
@@ -123,55 +121,12 @@
     frame.onerror = function () { end(false, 'Не удалось загрузить цепочку. Проверьте адрес файлов хоста.'); };
     frame.src = target.path;
     document.body.appendChild(frame);
-    if (messageType === 'statusWobkot') {
-      wobkotTimer = setInterval(watchWobkot, 150);
-      watchWobkot();
-    }
   }
   function installSuccess(win) {
     try {
       win.jailbreakSuccess = function () {
         window.postMessage({ type: messageType, msg: 'ALL DONE', cls: 'ok', final: true }, '*');
       };
-    } catch (e) {}
-  }
-  function wobkotLine(line) {
-    if (finished) return;
-    line = String(line || '').replace(/^\s+|\s+$/g, '');
-    if (!line) return;
-    if (/\[[-]\]/.test(line)) {
-      log(line, 'error');
-      if (/Failed to load script|Error:|Unsupported|exploit is not supported/i.test(line)) {
-        end(false, 'Цепочка завершилась ошибкой: ' + line.slice(0, 135));
-      }
-      return;
-    }
-    if (/===USERLAND===/.test(line)) wobkotPhase = 'userland';
-    else if (/===AFTERGLOW===/.test(line)) wobkotPhase = 'afterglow';
-    else if (/===KERNEL===/.test(line)) {
-      wobkotPhase = 'kernel';
-      setStep(3, 'done'); setStep(4, 'active');
-      status('Этап ядра · FW ' + firmware, 'Ожидание завершения загрузки или проверки активного взлома.');
-    }
-    if (/bin returned/i.test(line)) payloadRan = true;
-    if (/===|Achieved jailbreak|Initiate jailbreak|bin returned|Created bin thread|Jailbroken/i.test(line)) log(line);
-    if (/===END===/.test(line) && wobkotPhase === 'kernel') {
-      if (payloadRan) end(true, 'Исходная цепочка завершила выполнение GoldHEN.', 'GoldHEN: запуск завершён');
-      else end(true, 'Цепочка определила активный взлом и пропустила повторную загрузку.', 'GoldHEN уже активен');
-    }
-  }
-  function watchWobkot() {
-    if (!running || !frame) return;
-    try {
-      var out = frame.contentWindow.document.getElementById('console');
-      if (!out) return;
-      if (out !== wobkotLog) { wobkotLog = out; wobkotOffset = 0; }
-      var current = out.textContent || '';
-      if (current.length < wobkotOffset) wobkotOffset = 0;
-      if (current.length === wobkotOffset) return;
-      var lines = current.slice(wobkotOffset).split('\n');
-      wobkotOffset = current.length;
-      for (var j = 0; j < lines.length; j++) wobkotLine(lines[j]);
     } catch (e) {}
   }
   window.addEventListener('message', function (event) {
@@ -187,15 +142,7 @@
     } else if (data.final === 'err' || /Please restart console and try again|Failed to load GoldHEN|DieError:|Unsupported console|exploit is WIP/i.test(msg)) {
       end(false, 'Исходная цепочка сообщила об ошибке: ' + (msg.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 150) || 'перезагрузите PS4'));
     } else if (data.final === 'ok' && messageType === 'statusWobkot') {
-      // Wobkot sends ===END=== after userland and afterglow as well as kernel.
-      // The original page calls this success; keep the signal as a fallback,
-      // and check the full console for the kernel result before counting.
-      originalFinal = true;
-      setTimeout(function () {
-        if (running && originalFinal && wobkotPhase !== 'kernel') {
-          end(true, 'Исходный хост сообщил об успешном завершении.', 'Запуск завершён');
-        }
-      }, 6000);
+      end(true, 'Исходный хост сообщил об успешном завершении.', 'Запуск завершён');
     } else if (data.final && /\bDONE\b|done\s*--\s*jailbroken|Kernel exploit succeeded|PSFree.*exploit.*AIO|AIO fixes applied|already open|PROOF-SUMMARY-FINAL[^|]*fail=0/i.test(msg)) {
       setStep(3, 'done');
       end(true, 'Исходный хост сообщил об успешном завершении.', 'Запуск завершён');
@@ -203,44 +150,6 @@
       end(false, 'Исходный хост сообщил о неуспешном завершении.', 'Запуск не удался');
     }
   });
-
-  function ready() { setStep(2, 'done'); launch(); }
-  function initCache() {
-    if (!route()) { launch(); return; }
-    if (!cache) {
-      setStep(2, 'done');
-      log('AppCache недоступен; запуск без офлайн-кэша.', 'warn');
-      launch();
-      return;
-    }
-    if (cache.status === cache.IDLE || cache.status === cache.OBSOLETE) { ready(); return; }
-    setStep(2, 'active');
-    status('Подготовка офлайн-кэша', 'Дождитесь завершения загрузки файлов хоста.');
-    log('Загрузка файлов для офлайн-работы.');
-    cache.addEventListener('progress', function (e) {
-      if (e.lengthComputable && e.total) label('notice', 'Загрузка кэша: ' + Math.round(e.loaded * 100 / e.total) + '%');
-    });
-    cache.addEventListener('cached', function () {
-      setStep(2, 'done');
-      status('Кэш готов', 'Перезагрузите страницу на PS4 для запуска GoldHEN.');
-      log('Кэш установлен. Перезагрузите страницу.', 'success');
-      label('notice', 'Кэш готов. Откройте страницу снова после перезапуска браузера.');
-    });
-    cache.addEventListener('noupdate', ready);
-    cache.addEventListener('updateready', function () {
-      try { cache.swapCache(); } catch (e) {}
-      ready();
-    });
-    cache.addEventListener('error', function () {
-      if (cache.status === cache.IDLE || cache.status === cache.OBSOLETE) ready();
-      else if (!launched) {
-        setStep(2, 'failed');
-        status('Ошибка кэша', 'Проверьте соединение или очистите данные сайта на PS4.');
-        log('Не удалось подготовить офлайн-кэш.', 'error');
-        label('notice', 'Нужна повторная загрузка страницы после проверки сети.');
-      }
-    });
-  }
 
   var fields = { theme: 'themeChoice', glow: 'glowChoice', name: 'consoleInput', credit: 'creditInput', creditMode: 'creditChoice' };
   for (var prop in fields) {
@@ -283,6 +192,6 @@
 
   appearance(); renderStats();
   label('firmwareLabel', firmware ? 'FW ' + firmware : 'FW —');
-  if (firmware) { setStep(1, 'done'); initCache(); }
+  if (firmware) { setStep(1, 'done'); setStep(2, 'done'); launch(); }
   else { setStep(1, 'failed'); launch(); }
 })();
