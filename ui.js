@@ -15,13 +15,15 @@ function record(kind){if(!runId)return;if(stats.pending&&stats.pending.id===runI
 function status(title,description){$('statusTitle').textContent=title;$('statusDescription').textContent=description;}
 function log(text,kind){text=String(text||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').slice(0,300).trim();if(!text||text===last)return;last=text;var box=$('log'),line=document.createElement('div');if(!received)box.textContent='';line.textContent=text;line.className=kind||'';box.appendChild(line);while(box.childNodes.length>18)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;received++;$('logCount').textContent=received;$('journalCount').textContent=received;$('logRange').textContent='Последние '+Math.min(received,18)+' из '+received+' сообщений';}
 function step(n,state){var node=$('step'+n);if(!node)return;node.className=state;node.querySelector('em').textContent=state==='done'?'Готово':state==='active'?'В работе':state==='failed'?'Ошибка':'Ожидание';}
-function finish(kind,msg){if(finished)return;finished=true;record(kind);log(msg,kind==='fail'?'bad':'good');if(kind==='fail'){document.body.classList.add('error-state');step($('step5').className==='active'?5:$('step4').className==='active'?4:3,'failed');status('Запуск не завершён','Перед повторной попыткой перезапустите PS4.');$('notice').textContent='Подробности показаны в журнале.';}else{document.body.classList.add('done-state');step(3,'done');step(4,'done');step(5,'done');status(kind==='reused'?'Взлом уже активен':'Запуск завершён',kind==='reused'?'Повторная попытка не засчитана.':'Проверьте GoldHEN на консоли.');$('notice').textContent=kind==='reused'?'GoldHEN уже был запущен.':'Цепочка сообщила об успешном завершении.';}}
+function finish(kind,msg){if(finished)return;finished=true;document.body.classList.remove('exploit-running');record(kind);log(msg,kind==='fail'?'bad':'good');if(kind==='fail'){document.body.classList.add('error-state');step($('step5').className==='active'?5:$('step4').className==='active'?4:3,'failed');status('Запуск не завершён','Перед повторной попыткой перезапустите PS4.');$('notice').textContent='Подробности показаны в журнале.';}else{document.body.classList.add('done-state');step(3,'done');step(4,'done');step(5,'done');status(kind==='reused'?'Взлом уже активен':'Запуск завершён',kind==='reused'?'Повторная попытка не засчитана.':'Проверьте GoldHEN на консоли.');$('notice').textContent=kind==='reused'?'GoldHEN уже был запущен.':'Цепочка сообщила об успешном завершении.';}}
 function launch(){
  if(started||!route)return;
  started=true;begin();step(2,'done');step(3,'active');status('Запуск взлома','Цепочка для FW '+fw+' запускается автоматически.');log('Запуск для FW '+fw+'.');
+ document.body.classList.add('exploit-running');void document.body.offsetHeight;
  frame=document.createElement('iframe');frame.src=paths[route];frame.style.cssText='position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;border:0';frame.title='PS4 WEBKIT '+route;
  frame.onerror=function(){finish('fail','Не удалось загрузить цепочку.');};document.body.appendChild(frame);
 }
+function updated(){if(started)return;try{cache.swapCache();}catch(e){}step(2,'done');status('Хост обновлён','Закройте браузер PS4 и откройте хост снова.');log('Офлайн-файлы обновлены. Повторно откройте хост для запуска.','good');}
 window.addEventListener('message',function(e){
  if(!started||finished||!frame||e.source!==frame.contentWindow||!e.data||e.data.type!==types[route])return;
  var msg=String(e.data.msg||'').replace(/<[^>]*>/g,'').slice(0,300);log(msg,e.data.cls==='error'?'bad':'');
@@ -38,7 +40,7 @@ if(!cache){step(2,'failed');status('Офлайн-кэш недоступен','�
 cache.addEventListener('downloading',function(){if(started)return;status('Установка офлайн-кэша','Дождитесь загрузки файлов.');log('Сохраняем файлы для работы без интернета.');});
 cache.addEventListener('cached',function(){if(started)return;step(2,'done');status('Кэш установлен','Закройте браузер PS4 и откройте хост снова.');log('Файлы сохранены. Откройте хост повторно для запуска.','good');});
 cache.addEventListener('noupdate',launch);
-cache.addEventListener('updateready',function(){try{cache.swapCache();}catch(e){}launch();});
+cache.addEventListener('updateready',updated);
 cache.addEventListener('error',function(){if(cache.status===cache.IDLE||cache.status===cache.OBSOLETE){launch();return;}if(!started){step(2,'failed');status('Ошибка офлайн-кэша','Проверьте соединение и обновите хост.');log('Не удалось сохранить файлы.','bad');}});
-if(cache.status===cache.IDLE||cache.status===cache.OBSOLETE)launch();else if(cache.status===cache.UPDATEREADY){try{cache.swapCache();}catch(e){}launch();}else{status('Проверка офлайн-файлов','На первой установке дождитесь сохранения кэша.');}
+if(cache.status===cache.IDLE||cache.status===cache.OBSOLETE)launch();else if(cache.status===cache.UPDATEREADY)updated();else{status('Проверка офлайн-файлов','На первой установке дождитесь сохранения кэша.');}
 })();
