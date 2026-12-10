@@ -2,7 +2,8 @@
   'use strict';
 
   var root = document.documentElement;
-  var key = 'mcfort-ps4-host-lite-v1';
+  var key = 'mcfort-ps4-host-v5';
+  var engineBase = by('hostRuntime').getAttribute('data-engine') || 'ps4freeforall-main/';
   var frame = null;
   var running = false;
   var finished = false;
@@ -28,7 +29,7 @@
     } else {
       // Keep the user's appearance while dropping counts from the previous
       // version, which could mark an already completed launch as unfinished.
-      var previous = JSON.parse(localStorage.getItem('mcfort-ps4-host-v1') || 'null');
+      var previous = JSON.parse(localStorage.getItem('mcfort-ps4-host-lite-v1') || localStorage.getItem('mcfort-ps4-host-v1') || 'null');
       if (previous) {
         for (var prop in defaults) {
           if (defaults.hasOwnProperty(prop) && prop !== 'counts' && prop !== 'pending' && typeof previous[prop] === 'string') prefs[prop] = previous[prop];
@@ -119,7 +120,7 @@
     frame.setAttribute('aria-hidden', 'true');
     frame.onload = function () { installSuccess(frame.contentWindow); };
     frame.onerror = function () { end(false, 'Не удалось загрузить цепочку. Проверьте адрес файлов хоста.'); };
-    frame.src = target.path;
+    frame.src = engineBase + target.path;
     document.body.appendChild(frame);
   }
   function installSuccess(win) {
@@ -191,7 +192,7 @@
   };
 
   appearance(); renderStats();
-  label('firmwareLabel', firmware ? 'FW ' + firmware : 'FW —');
-  if (firmware) { setStep(1, 'done'); setStep(2, 'done'); launch(); }
+  label('firmwareLabel', (firmware ? 'FW ' + firmware : 'FW —') + ' · v5');
+  if (firmware) { setStep(1, 'done'); setStep(2, 'done'); log('Версия v5 · загрузка без AppCache'); launch(); }
   else { setStep(1, 'failed'); launch(); }
 })();
