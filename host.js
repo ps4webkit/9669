@@ -11,7 +11,10 @@
   var lastMessage = '';
   var wobkotPhase = '';
   var payloadRan = false;
-  var wobkotObserver = null;
+  var wobkotTimer = null;
+  var wobkotLog = null;
+  var wobkotOffset = 0;
+  var originalFinal = false;
   var cache = window.applicationCache;
   var ua = navigator.userAgent || '';
   var match = ua.match(/PlayStation 4[ \/]([\d.]+)/i);
@@ -47,6 +50,7 @@
     label('successCount', c[0]); label('failureCount', c[1]); label('interruptedCount', c[2]);
     label('successRate', total ? Math.round(c[0] * 100 / total) + '%' : '—');
     label('rateDetail', total ? 'Успешных: ' + c[0] + ' из ' + total : 'Нет завершённых попыток');
+    label('statsHint', 'Всего запусков: ' + (total + c[2]) + ' · данные этого браузера');
   }
   function setStep(n, state) {
     var li = by('step' + n);
@@ -79,11 +83,12 @@
     prefs.pending = false;
     prefs.counts[success ? 0 : 1]++;
     save(); renderStats();
+    setStep(3, success ? 'done' : 'failed');
     setStep(4, success ? 'done' : 'failed'); setStep(5, success ? 'done' : 'failed');
     status(title || (success ? 'GoldHEN загружен' : 'Запуск не удался'), detail);
     log(detail, success ? 'success' : 'error');
-    by('start').disabled = true;
     label('notice', success ? 'Проверьте GoldHEN на консоли.' : 'Перезагрузите PS4 перед новой попыткой.');
+    if (wobkotTimer) { clearInterval(wobkotTimer); wobkotTimer = null; }
     // The exploit frame stays alive: removing it may interrupt its payload.
   }
   function route() {
@@ -109,25 +114,24 @@
     setStep(3, 'active');
     status('Запуск GoldHEN · FW ' + firmware, 'Выполняется цепочка исходного хоста. Не закрывайте страницу.');
     log('Запуск цепочки ' + target.path + ' для FW ' + firmware);
-    by('start').disabled = true;
     label('notice', 'Ожидание результата от загрузчика…');
 
     frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none';
     frame.setAttribute('aria-hidden', 'true');
-    frame.onload = function () {
-      installSuccess(frame.contentWindow);
-      if (messageType === 'statusWobkot') watchWobkot(frame.contentWindow);
-    };
+    frame.onload = function () { installSuccess(frame.contentWindow); };
     frame.onerror = function () { end(false, 'Не удалось загрузить цепочку. Проверьте адрес файлов хоста.'); };
-    frame.src = 'ps4freeforall-main/' + target.path;
+    frame.src = target.path;
     document.body.appendChild(frame);
+    if (messageType === 'statusWobkot') {
+      wobkotTimer = setInterval(watchWobkot, 150);
+      watchWobkot();
+    }
   }
   function installSuccess(win) {
     try {
       win.jailbreakSuccess = function () {
-        // This callback is a chain signal; only a confirmed GoldHEN log is success.
-        log('Цепочка сообщила о завершении; проверка загрузки GoldHEN…');
+        window.postMessage({ type: messageType, msg: 'ALL DONE', cls: 'ok', final: true }, '*');
       };
     } catch (e) {}
   }
@@ -156,26 +160,19 @@
       else end(true, 'Цепочка определила активный взлом и пропустила повторную загрузку.', 'GoldHEN уже активен');
     }
   }
-  function watchWobkot(win) {
+  function watchWobkot() {
+    if (!running || !frame) return;
     try {
-      var out = win.document.getElementById('console');
-      if (!out || !window.MutationObserver) return;
-      // Read lines already printed before iframe.onload, then follow new appends.
-      var lines = (out.textContent || '').split('\n');
+      var out = frame.contentWindow.document.getElementById('console');
+      if (!out) return;
+      if (out !== wobkotLog) { wobkotLog = out; wobkotOffset = 0; }
+      var current = out.textContent || '';
+      if (current.length < wobkotOffset) wobkotOffset = 0;
+      if (current.length === wobkotOffset) return;
+      var lines = current.slice(wobkotOffset).split('\n');
+      wobkotOffset = current.length;
       for (var j = 0; j < lines.length; j++) wobkotLine(lines[j]);
-      if (finished) return;
-      wobkotObserver = new MutationObserver(function (changes) {
-        for (var k = 0; k < changes.length; k++) {
-          var added = changes[k].addedNodes;
-          for (var n = 0; n < added.length; n++) {
-            var fresh = (added[n].textContent || '').split('\n');
-            for (var t = 0; t < fresh.length; t++) wobkotLine(fresh[t]);
-          }
-        }
-        if (finished && wobkotObserver) { wobkotObserver.disconnect(); wobkotObserver = null; }
-      });
-      wobkotObserver.observe(out, { childList: true });
-    } catch (e) { log('Не удалось подключить журнал цепочки: ' + e, 'warn'); }
+    } catch (e) {}
   }
   window.addEventListener('message', function (event) {
     if (!running || !event.data) return;
@@ -185,13 +182,25 @@
     if (data.type !== messageType) return;
     var msg = String(data.msg || '');
     log(msg, data.cls);
-    if (/GoldHEN(?:\s+v[\w.]+)?\s+(?:is\s+)?(?:Already\s+)?Loaded|GoldHEN installed|Already [Jj]ailbroken/i.test(msg)) {
+    if (/GoldHEN(?:\s+v[\w.]+)?\s+(?:is\s+)?(?:Already\s+)?Loaded|GoldHEN installed|Already [Jj]ailbroken|ALL DONE/i.test(msg)) {
       end(true, 'GoldHEN: загрузка подтверждена сообщением исходной цепочки.');
     } else if (data.final === 'err' || /Please restart console and try again|Failed to load GoldHEN|DieError:|Unsupported console|exploit is WIP/i.test(msg)) {
       end(false, 'Исходная цепочка сообщила об ошибке: ' + (msg.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 150) || 'перезагрузите PS4'));
-    } else if (data.final && messageType !== 'statusWobkot') {
-      setStep(3, 'done'); setStep(4, 'active');
-      status('Цепочка завершена', 'Ожидание подтверждения загрузки GoldHEN на PS4.');
+    } else if (data.final === 'ok' && messageType === 'statusWobkot') {
+      // Wobkot sends ===END=== after userland and afterglow as well as kernel.
+      // The original page calls this success; keep the signal as a fallback,
+      // and check the full console for the kernel result before counting.
+      originalFinal = true;
+      setTimeout(function () {
+        if (running && originalFinal && wobkotPhase !== 'kernel') {
+          end(true, 'Исходный хост сообщил об успешном завершении.', 'Запуск завершён');
+        }
+      }, 6000);
+    } else if (data.final && /\bDONE\b|done\s*--\s*jailbroken|Kernel exploit succeeded|PSFree.*exploit.*AIO|AIO fixes applied|already open|PROOF-SUMMARY-FINAL[^|]*fail=0/i.test(msg)) {
+      setStep(3, 'done');
+      end(true, 'Исходный хост сообщил об успешном завершении.', 'Запуск завершён');
+    } else if (data.final) {
+      end(false, 'Исходный хост сообщил о неуспешном завершении.', 'Запуск не удался');
     }
   });
 
@@ -215,8 +224,7 @@
       setStep(2, 'done');
       status('Кэш готов', 'Перезагрузите страницу на PS4 для запуска GoldHEN.');
       log('Кэш установлен. Перезагрузите страницу.', 'success');
-      label('notice', 'Перезапуск страницы для освобождения памяти…');
-      setTimeout(function () { window.location.reload(); }, 800);
+      label('notice', 'Кэш готов. Откройте страницу снова после перезапуска браузера.');
     });
     cache.addEventListener('noupdate', ready);
     cache.addEventListener('updateready', function () {
@@ -261,17 +269,16 @@
     if (by('extras').hidden) return;
     if (e.key === 'Escape') { close(); return; }
     if (e.key !== 'Tab') return;
-    var controls = by('settingsView').hidden ? [by('extrasClose')] : [by('extrasClose'), by('themeChoice'), by('glowChoice'), by('consoleInput'), by('creditInput'), by('creditChoice')];
+    var controls = by('settingsView').hidden ? [by('extrasClose')] : [by('extrasClose'), by('themeChoice'), by('glowChoice'), by('consoleInput'), by('creditInput'), by('creditChoice'), by('reset')];
     var pos = controls.indexOf(document.activeElement);
     if ((e.shiftKey && pos <= 0) || (!e.shiftKey && pos === controls.length - 1)) {
       e.preventDefault(); controls[e.shiftKey ? controls.length - 1 : 0].focus();
     }
   });
-  by('start').onclick = launch;
   by('reset').onclick = function () {
-    if (running) return;
-    prefs.counts = [0, 0, 0]; prefs.pending = false;
+    prefs.counts = [0, 0, 0]; prefs.pending = running;
     save(); renderStats(); label('notice', 'Статистика сброшена.');
+    label('settingsNote', 'Статистика сброшена. Настройки сохраняются в браузере.');
   };
 
   appearance(); renderStats();

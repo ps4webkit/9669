@@ -1,36 +1,37 @@
 CACHE MANIFEST
-# MCFORT9669 integration v2 - viewport and final status
+# MCFORT9669 integration v3 - original host layout and counters
 
 CACHE:
 index.html
 host.js
-ps4freeforall-main/ran/goldhen.bin
-ps4freeforall-main/ran/badhoist/index.html
-ps4freeforall-main/ran/badhoist/pl_loader.js
-ps4freeforall-main/ran/doublefree/index.html
-ps4freeforall-main/ran/doublefree/exploit5.js
-ps4freeforall-main/ran/doublefree/exploit7_9.js
-ps4freeforall-main/ran/doublefree/exploit10.js
-ps4freeforall-main/ran/doublefree/1150_1202.js
-ps4freeforall-main/ran/doublefree/1250_13.js
-ps4freeforall-main/ran/doublefree/1302_1352.js
-ps4freeforall-main/ran/doublefree/rpc_worker.js
-ps4freeforall-main/ran/doublefree/worker.js
-ps4freeforall-main/ran/psfree/index.html
-ps4freeforall-main/ran/psfree/main.js
-ps4freeforall-main/ran/psfree/psfree.js
-ps4freeforall-main/ran/psfree/psfree_lapse_shared.js
-ps4freeforall-main/ran/psfree/lapse_exploit.js
-ps4freeforall-main/ran/psfree/lapse_setup.js
-ps4freeforall-main/ran/psfree/672entrypoint.js
-ps4freeforall-main/ran/psfree/672kexploit.js
-ps4freeforall-main/ran/wobkot/index.html
-ps4freeforall-main/ran/wobkot/src/main.js
-ps4freeforall-main/ran/wobkot/src/misc.js
-ps4freeforall-main/ran/wobkot/src/kernel.js
-ps4freeforall-main/ran/wobkot/src/userland.js
-ps4freeforall-main/ran/wobkot/src/ps4/impl.js
-ps4freeforall-main/ran/wobkot/src/ps4/afterglow.js
+style.css
+ran/goldhen.bin
+ran/badhoist/index.html
+ran/badhoist/pl_loader.js
+ran/doublefree/index.html
+ran/doublefree/exploit5.js
+ran/doublefree/exploit7_9.js
+ran/doublefree/exploit10.js
+ran/doublefree/1150_1202.js
+ran/doublefree/1250_13.js
+ran/doublefree/1302_1352.js
+ran/doublefree/rpc_worker.js
+ran/doublefree/worker.js
+ran/psfree/index.html
+ran/psfree/main.js
+ran/psfree/psfree.js
+ran/psfree/psfree_lapse_shared.js
+ran/psfree/lapse_exploit.js
+ran/psfree/lapse_setup.js
+ran/psfree/672entrypoint.js
+ran/psfree/672kexploit.js
+ran/wobkot/index.html
+ran/wobkot/src/main.js
+ran/wobkot/src/misc.js
+ran/wobkot/src/kernel.js
+ran/wobkot/src/userland.js
+ran/wobkot/src/ps4/impl.js
+ran/wobkot/src/ps4/afterglow.js
 
 NETWORK:
 *
