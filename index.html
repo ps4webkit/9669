@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" manifest="ps4.appcache?v=32z">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10141b"><title>PS4 WEBKIT · MCFORT9669</title>
@@ -74,21 +74,488 @@ body{height:100vh;min-height:0}
 .settings-actions button:focus,.bottom-nav button:focus{outline:2px solid var(--accent)}
 html{color-scheme:dark}html[data-theme="light"]{color-scheme:light}
 @media(max-width:930px){html,body{height:100%;overflow:hidden}.screen{height:100vh;min-height:0;overflow:hidden}.dashboard{display:flex;min-height:0;overflow:hidden;margin:4px 0}.statistics,.live-journal,.flow{flex:1;min-width:0;max-height:100%;overflow:hidden}.message-row{flex:none}.live-journal{height:auto}}
+
+.versions .goldhen-badge{display:inline-block;padding:8px 14px;border:1px solid #ffd45c;border-radius:8px;background:linear-gradient(120deg,#ffe589,#c99213);color:#241700;font-weight:800;letter-spacing:.3px;box-shadow:0 0 9px #ffd45c}
+.versions .goldhen-badge.loaded{background:#ffe386;color:#15402f}
+.log-container{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.log-container .log{flex:1;min-height:0;overflow:auto}
+.log-line{padding:4px 0;border-bottom:1px solid var(--line)}
+.log-line.success,.log-line.ok{color:var(--success)}.log-line.error{color:var(--failure)}
+@media(max-height:690px){.versions .goldhen-badge{padding:6px 9px;font-size:13px}}
 </style>
 </head>
 <body><main class="screen">
-<header class="header"><div class="brand-block"><div class="brand"><span class="brand-console">PS4</span><span class="brand-word">WEBKIT</span></div><p class="slogan">Твоя консоль — твои правила</p></div><div class="versions"><span id="consoleLabel">PS4</span><span id="firmwareLabel">FW —</span></div></header>
-<section class="status" aria-live="polite"><h1 id="statusTitle">Подготовка хоста</h1><p id="statusDescription">Определяем прошивку и запускаем цепочку исходного хоста.</p></section>
+<header class="header"><div class="brand-block"><div class="brand"><span class="brand-console">PS4</span><span class="brand-word">WEBKIT</span></div><p class="slogan">Твоя консоль — твои правила</p></div><div class="versions"><span id="consoleLabel">PS4</span><span id="firmwareLabel">FW —</span><span class="goldhen-badge" id="goldhenBadge">GoldHEN</span></div></header>
+<section class="status" aria-live="polite"><h1 id="statusTitle">Подготовка хоста</h1><p id="statusDescription">Определяем прошивку и запускаем исходный FreeForAll.</p></section>
 <section class="dashboard">
 <aside class="statistics"><h2>Статистика запусков</h2><div class="stat-row stat-success"><div><strong id="successCount">0</strong><span>Успешные</span></div><i class="stat-dot good"></i></div><div class="stat-row stat-failure"><div><strong id="failureCount">0</strong><span>Неуспешные</span></div><i class="stat-dot bad"></i></div><div class="stat-row stat-interrupted"><div><strong id="interruptedCount">0</strong><span>Незавершённые</span></div><i class="stat-dot pending"></i></div><div class="success-rate"><div><span>УСПЕШНОСТЬ ЗАПУСКОВ</span><small id="rateDetail">Нет завершённых попыток</small></div><strong id="successRate">—</strong></div><p id="statsHint">Счётчики сохраняются в браузере PS4</p></aside>
-<section class="live-journal" aria-label="Журнал запуска"><div class="journal-heading"><h2>Журнал запуска</h2><span id="logCount">0</span></div><div id="log" class="log" role="log" aria-live="polite" tabindex="0"><div>Ожидание...</div></div><p id="logRange">Сообщений пока нет</p></section>
-<aside class="flow"><h2>Этапы запуска</h2><ol class="steps"><li id="step1"><span class="step-num">1</span><b>Прошивка</b><em>Ожидание</em></li><li id="step2"><span class="step-num">2</span><b>Файлы хоста</b><em>Ожидание</em></li><li id="step3"><span class="step-num">3</span><b>Эксплойт</b><em>Ожидание</em></li><li id="step4"><span class="step-num">4</span><b>GoldHEN</b><em>Ожидание</em></li><li id="step5"><span class="step-num">5</span><b>Результат</b><em>Ожидание</em></li></ol></aside>
+<section class="live-journal" aria-label="Журнал запуска"><div class="journal-heading"><h2>Журнал запуска</h2><span id="logCount">0</span></div><div id="log-container" class="log-container"><div id="log-output" class="log" role="log" aria-live="polite" tabindex="0"><div>Ожидание...</div></div></div><p id="logRange">Сообщений пока нет</p></section>
+<aside class="flow"><h2>Этапы запуска</h2><ol class="steps"><li id="step1"><span class="step-num">1</span><b>Прошивка</b><em>Ожидание</em></li><li id="step2"><span class="step-num">2</span><b>Офлайн-кэш</b><em>Ожидание</em></li><li id="step3"><span class="step-num">3</span><b>Эксплойт</b><em>Ожидание</em></li><li id="step4"><span class="step-num">4</span><b>GoldHEN</b><em>Ожидание</em></li><li id="step5"><span class="step-num">5</span><b>Результат</b><em>Ожидание</em></li></ol></aside>
 </section>
 <div class="message-row"><p id="notice" aria-live="polite"></p><nav class="bottom-nav" aria-label="Меню хоста"><button id="guidesOpen" type="button" aria-label="Справка" title="Справка" aria-controls="extras"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c4-2 7-1 9 1 2-2 5-3 9-1v15c-4-2-7-1-9 1-2-2-5-3-9-1Z"/><path d="M12 6v15M6 9h3m-3 4h3m6-4h3m-3 4h3"/></svg></button><button id="settingsOpen" type="button" aria-label="Настройки" title="Настройки" aria-controls="extras"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-.6 2.1-1.6.9-2.1-.5-2 3.5L5.2 11v2l-1.5 1.9 2 3.5 2.1-.5 1.6.9.6 2.2h4l.6-2.2 1.6-.9 2.1.5 2-3.5-1.5-1.9v-2l1.5-2-2-3.5-2.1.5-1.6-.9L14 3Z"/><circle cx="12" cy="12" r="3"/></svg></button></nav><div class="utility" aria-label="Сообщения журнала"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5Zm3 5h8m-8 4h8m-8 4h5"/></svg><span id="journalCount">0</span></div></div>
 <footer><p id="footerCredit"></p><span class="trademark">TM</span></footer>
 <section id="extras" class="overlay" role="dialog" aria-modal="true" aria-labelledby="extrasTitle" hidden><div class="overlay-panel"><header><h2 id="extrasTitle">Меню</h2><button id="extrasClose" type="button">Закрыть</button></header>
-<div id="guidesView" hidden><p>Хост запускается автоматически по версии прошивки PS4. Файлы запуска и GoldHEN находятся в папке ps4freeforall-main/ran. Для этой версии требуется соединение с сайтом; офлайн-кэш отключён для снижения нагрузки на память. Итоги запусков хранятся в браузере консоли, сброс доступен в настройках.</p></div>
+<div id="guidesView" hidden><p>Запуск, выбор прошивки и офлайн-кэш работают по исходному коду FreeForAll. При первой установке кэша дождитесь окончания и откройте страницу повторно. Статистика, темы и сброс в настройках относятся к этому браузеру PS4.</p></div>
 <div id="settingsView" hidden><div class="settings-grid"><label>Тема<select id="themeChoice"><option value="dark">Тёмная</option><option value="indigo">Индиго</option><option value="matrix">Матрица</option><option value="graphite">Графитовая</option><option value="light">Светлая</option><option value="green">Зелёная</option><option value="ocean">Океан</option><option value="purple">Фиолетовая</option><option value="wine">Бордовая</option></select></label><label>Цвет акцента<select id="glowChoice"><option value="gold">Золотой</option><option value="ice">Голубой</option><option value="cyan">Бирюзовый</option><option value="green">Зелёный</option><option value="purple">Фиолетовый</option><option value="pink">Розовый</option><option value="red">Красный</option><option value="white">Белый</option></select></label><label>Имя консоли<input id="consoleInput" maxlength="24" autocomplete="off" placeholder="PS4"></label><label>Подпись внизу<input id="creditInput" maxlength="180" autocomplete="off"></label><label>Показывать подпись<select id="creditChoice"><option value="show">Да</option><option value="hide">Нет</option></select></label></div><div class="settings-actions"><button id="reset" type="button">Сбросить статистику</button></div><p id="settingsNote">Настройки сохраняются в этом браузере.</p></div>
 </div></section>
-</main><script id="hostRuntime" data-engine="ps4freeforall-main/" src="host-v5.js"></script>
+<div id="compat" hidden aria-hidden="true">
+<div id="anim-zone"><div id="zbAnim"><span id="scLbl"></span><span id="scDot"></span><span id="scBeam"></span><span id="scInfoL"></span><span id="scInfoR"></span><div id="scSegs"></div><span id="scStatus"></span></div></div>
+<div id="phase-cache"><span id="loading-text"></span><span id="loading-progress"></span><div id="progress-bar-wrap"><div id="progress-bar-fill"></div><span id="progress-bar-label"></span></div></div>
+<div id="fw-info-block"><span id="fw-detected-val"></span></div>
+</div>
+</main><script>// ════════════════════════════════════════════════════════════════════════
+    //  ОПРЕДЕЛЕНИЕ ПРОШИВКИ
+    // ════════════════════════════════════════════════════════════════════════
+    var _uaFull   = navigator.userAgent;
+    var _uaMatch  = _uaFull.match(/PlayStation 4[ /]([\d.]+)/i);
+    var _isPS4    = _uaMatch !== null;
+    var _fwGlobal = _isPS4 ? _uaMatch[1] : null;
+
+    // Показать версию прошивки справа в sc-info (постоянно)
+    (function() {
+        var el = document.getElementById('scInfoR');
+        if (el) el.textContent = _fwGlobal ? 'FW ' + _fwGlobal : '';
+    })();
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  АНИМАЦИЯ Б — Горизонтальный сканер (инициализация сегментов)
+    // ════════════════════════════════════════════════════════════════════════
+    (function() {
+        var c = document.getElementById('scSegs');
+        for (var i = 0; i < 24; i++) {
+            var d = document.createElement('div');
+            d.className = 'sc-seg'; d.id = 'asg' + i;
+            c.appendChild(d);
+        }
+    })();
+
+    var _segTimer = null;
+    function animSegsStart() {
+        if (_segTimer) clearInterval(_segTimer);
+        _segTimer = setInterval(function() {
+            for (var i = 0; i < 24; i++) {
+                var h = Math.floor(Math.random() * 26) + 3;
+                var el = document.getElementById('asg' + i);
+                if (el) el.style.height = h + 'px';
+            }
+        }, 130);
+    }
+    function animSegsStop(fillFull) {
+        if (_segTimer) { clearInterval(_segTimer); _segTimer = null; }
+        for (var i = 0; i < 24; i++) {
+            var el = document.getElementById('asg' + i);
+            if (el) el.style.height = (fillFull ? '30px' : '3px');
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  setAnimState — управление состоянием анимации Б
+    //  Состояния: 'cache' | 'run' | 'ok' | 'err'
+    // ════════════════════════════════════════════════════════════════════════
+    var _finalShown = false;
+    function setAnimState(state, fwStr) {
+        var w = document.getElementById('zbAnim');
+
+        if (state === 'cache') {
+            w.className = 'zb';
+            document.getElementById('scLbl').textContent    = 'LOADING CACHE';
+            document.getElementById('scStatus').textContent = 'INSTALLING...';
+            document.getElementById('scInfoL').textContent  = 'APPCACHE';
+            animSegsStart();
+        } else if (state === 'ok') {
+            if (_finalShown) return;
+            _finalShown = true;
+            appendLog('✓ СИСТЕМА ВЗЛОМАНА', 'success');
+            _releaseHostMemory();
+        } else if (state === 'err') {
+            if (_finalShown) return;
+            _finalShown = true;
+            appendLog('✕ ОШИБКА — ПЕРЕЗАПУСТИТЕ КОНСОЛЬ', 'error');
+            _releaseHostMemory();
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  ОСВОБОЖДЕНИЕ ПАМЯТИ ХОСТА после завершения эксплойта
+    //  Вызывается один раз при финальном состоянии (ok или err).
+    //  Iframe НЕ трогается. Только DOM и переменные хост-страницы.
+    // ════════════════════════════════════════════════════════════════════════
+    function _releaseHostMemory() {
+        // 1. Обрезаем лог до последних 20 строк (пользователь видит только конец)
+        try {
+            var output = document.getElementById('log-output');
+            if (output) {
+                var lines = output.children;
+                var keep = 20;
+                while (lines.length > keep) {
+                    output.removeChild(lines[0]);
+                }
+            }
+        } catch(e) {}
+
+        // 2. Удаляем только keyframes из inline <style> (anim-zone убран, они не нужны)
+        try {
+            var sheets = document.styleSheets;
+            for (var i = 0; i < sheets.length; i++) {
+                try {
+                    var node = sheets[i].ownerNode;
+                    if (!node || node.tagName !== 'STYLE') continue;
+                    var rules = sheets[i].cssRules || sheets[i].rules;
+                    if (!rules) continue;
+                    for (var j = rules.length - 1; j >= 0; j--) {
+                        var r = rules[j];
+                        if (r.type === 7 || r.type === 8) { /* CSSKeyframesRule */
+                            try { sheets[i].deleteRule(j); } catch(e3) {}
+                        }
+                    }
+                } catch(e2) {}
+            }
+        } catch(e) {}
+
+        // 3. Очищаем строковые переменные хоста
+        lastMsg = '';
+        _uaFull = '';
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  УТИЛИТЫ ЛОГА
+    // ════════════════════════════════════════════════════════════════════════
+    var lastMsg = "";
+    var exploitLaunched = false;
+
+    function switchToLog() {
+        // Удаляем анимацию сканера из DOM (останавливает CSS-анимации и освобождает память)
+        animSegsStop(false);
+        var animZone = document.getElementById('anim-zone');
+        if (animZone) {
+            var beam = document.getElementById('scBeam');
+            var dot  = document.getElementById('scDot');
+            var stat = document.getElementById('scStatus');
+            if (beam) { beam.style.webkitAnimation = 'none'; beam.style.animation = 'none'; }
+            if (dot)  { dot.style.webkitAnimation  = 'none'; dot.style.animation  = 'none'; }
+            if (stat) { stat.style.webkitAnimation = 'none'; stat.style.animation = 'none'; }
+            animZone.parentNode.removeChild(animZone);
+        }
+        // Удаляем блок кеша из DOM
+        var phaseCache = document.getElementById('phase-cache');
+        if (phaseCache) phaseCache.parentNode.removeChild(phaseCache);
+        // Показываем инфо-блок прошивки
+        var fwInfo = document.getElementById('fw-info-block');
+        fwInfo.style.display = 'block';
+        // Заполняем данные о прошивке
+        document.getElementById('fw-detected-val').textContent = _fwGlobal ? _fwGlobal : '—';
+        document.getElementById('log-container').style.display = 'flex';
+        document.getElementById('log-container').style.webkitFlexDirection = 'column';
+        document.getElementById('log-container').style.flexDirection = 'column';
+    }
+    function appendLog(msg, cls) {
+        if (!msg || !msg.trim()) return;
+        if (msg === lastMsg) return;
+        lastMsg = msg;
+        var output = document.getElementById('log-output');
+        var container = document.getElementById('log-container');
+        var line = document.createElement('div');
+        line.className = 'log-line' + (cls ? ' ' + cls : '');
+        line.innerHTML = msg;
+        output.appendChild(line);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  ЗАПУСК ЭКСПЛОЙТА
+    // ════════════════════════════════════════════════════════════════════════
+    function launchExploit() {
+        if (exploitLaunched) return;
+        exploitLaunched = true;
+        switchToLog();
+
+        var isPS4 = _isPS4;
+        var fwVersion = _fwGlobal || "Unknown";
+        var fwNum = parseFloat(fwVersion);
+
+        function addFrame(src, msgType) {
+            appendLog('Запуск эксплойта для FW ' + fwVersion + "...", "info");
+            var fr = document.createElement('iframe');
+            fr.src = src;
+            fr.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;";
+            /* slopkit chains call window.jailbreakSuccess() directly on success.
+               Install it on every load event so it is present in the sub-frame
+               that actually runs the chain (index → run_lapse / run_poops). */
+            function installJbSuccess(win) {
+                try {
+                    win.jailbreakSuccess = function() {
+                        window.postMessage({ type: msgType, msg: 'ALL DONE', cls: 'ok', final: true }, '*');
+                    };
+                } catch(e) {}
+            }
+            fr.addEventListener('load', function() {
+                installJbSuccess(fr.contentWindow);
+            });
+            /* Also propagate into nested iframes slopkit creates */
+            window.addEventListener('message', function onMsg(e) {
+                if (e.data && e.data.type === '__slopkit_frame__') {
+                    try { installJbSuccess(e.source); } catch(ex) {}
+                }
+            });
+            window.addEventListener('message', function(e) {
+                if (e.data && e.data.type === msgType) {
+                    var msg = e.data.msg || '';
+                    var cls = e.data.cls || '';
+                    appendLog(msg, cls);
+                    if (e.data.final) {
+                        if (e.data.final === 'ok' || /ALL DONE|\bDONE\b|done\s*--\s*jailbroken|Kernel exploit succeeded|PSFree.*exploit.*AIO|AIO fixes applied|GoldHEN.*Loaded|GoldHEN installed|Already [Jj]ailbroken|GoldHEN is Already Loaded|already open|PROOF-SUMMARY-FINAL[^|]*fail=0|===END===/i.test(msg)) {
+                            setAnimState('ok');
+                        } else {
+                            setAnimState('err');
+                        }
+
+                    }
+                }
+            });
+            document.body.appendChild(fr);
+        }
+
+        if (!isPS4) {
+            appendLog('Только для PS4 с поддерживаемой прошивкой 5.05–14.02', "error");
+        } else if (fwNum >= 5.05 && fwNum <= 5.07) {
+            addFrame("ran/doublefree/index.html", "statusG2");
+        } else if (fwNum >= 6.00 && fwNum < 6.72) {
+            addFrame("ran/psfree/index.html", "statusPSFree");
+        } else if (fwNum === 6.72) {
+            addFrame("ran/badhoist/index.html", "status672");
+        } else if (fwNum >= 7.00 && fwNum < 9.00) {
+            addFrame("ran/psfree/index.html", "statusPSFree");
+        } else if (fwNum >= 9.00 && fwNum <= 14.02) {
+            addFrame("ran/wobkot/index.html", "statusWobkot");
+        } else {
+            appendLog('Неподдерживаемая прошивка: ' + fwVersion, "error");
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  ИНИЦИАЛИЗАЦИЯ — управление AppCache
+    // ════════════════════════════════════════════════════════════════════════
+    // The original launchExploit() and AppCache init below are left intact.
+    // This adapter only connects their visible result to the new interface.
+    (function () {
+        var storageKey = 'mcfort-freeforall-original-ui-v1';
+        var defaults = {theme:'dark', glow:'gold', name:'PS4', credit:'MCFORT9669 · PS4 WEBKIT', creditMode:'show', counts:[0,0,0], pending:false};
+        var state = defaults;
+        var attemptActive = false;
+        var cacheReady = false;
+        var output = document.getElementById('log-output');
+        function el(id) { return document.getElementById(id); }
+        function set(id, value) { el(id).textContent = value; }
+        function save() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {} }
+        try {
+            var stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
+            if (stored && stored.counts && stored.counts.length === 3) {
+                state = stored;
+                for (var c = 0; c < 3; c++) state.counts[c] = Math.max(0, parseInt(state.counts[c], 10) || 0);
+            }
+        } catch (e) {}
+        if (state.pending) { state.pending = false; state.counts[2]++; save(); }
+        function step(number, status) {
+            var node = el('step' + number);
+            node.className = status;
+            node.getElementsByTagName('em')[0].textContent = status === 'done' ? 'Готово' : status === 'active' ? 'Выполняется' : status === 'failed' ? 'Ошибка' : 'Ожидание';
+        }
+        function render() {
+            var counts = state.counts, completed = counts[0] + counts[1];
+            set('successCount', counts[0]);
+            set('failureCount', counts[1]);
+            set('interruptedCount', counts[2]);
+            set('successRate', completed ? Math.round(counts[0] * 100 / completed) + '%' : '—');
+            set('rateDetail', completed ? 'Успешных: ' + counts[0] + ' из ' + completed : 'Нет завершённых попыток');
+            set('statsHint', 'Всего запусков: ' + (completed + counts[2]) + ' · данные браузера PS4');
+        }
+        function appearance() {
+            document.documentElement.setAttribute('data-theme', state.theme || 'dark');
+            document.documentElement.setAttribute('data-glow', state.glow || 'gold');
+            set('consoleLabel', (state.name || '').replace(/^\s+|\s+$/g, '') || 'PS4');
+            set('footerCredit', state.credit || '');
+            el('footerCredit').hidden = state.creditMode === 'hide';
+        }
+        function finish(success) {
+            if (!attemptActive) return;
+            attemptActive = false;
+            state.pending = false;
+            state.counts[success ? 0 : 1]++;
+            save(); render();
+            step(3, success ? 'done' : 'failed');
+            step(4, success ? 'done' : 'failed');
+            step(5, success ? 'done' : 'failed');
+            set('statusTitle', success ? 'Запуск завершён' : 'Ошибка запуска');
+            set('statusDescription', success ? 'Исходный хост сообщил об успешном завершении. Проверьте GoldHEN на PS4.' : 'Исходный хост сообщил об ошибке. Перезагрузите PS4 перед новой попыткой.');
+            set('notice', success ? 'Результат записан в статистику.' : 'Ошибка записана в статистику.');
+            if (success) el('goldhenBadge').className = 'goldhen-badge loaded';
+        }
+        var originalAppendLog = appendLog;
+        appendLog = function (message, cls) {
+            if (!output.getAttribute('data-started')) { output.textContent = ''; output.setAttribute('data-started', '1'); }
+            originalAppendLog(message, cls);
+            while (output.children.length > 24) output.removeChild(output.firstChild);
+            output.scrollTop = output.scrollHeight;
+            set('logCount', output.children.length);
+            set('journalCount', output.children.length);
+            set('logRange', 'Показаны последние сообщения (до 24)');
+            if (attemptActive && /GoldHEN|payload|jailbroken|===KERNEL===/i.test(message || '')) step(4, 'active');
+        };
+        var originalSetAnimState = setAnimState;
+        setAnimState = function (phase, fw) {
+            var wasFinal = _finalShown;
+            originalSetAnimState(phase, fw);
+            if (phase === 'cache' && !attemptActive && !cacheReady) {
+                step(2, 'active');
+                set('statusTitle', 'Подготовка кэша');
+                set('statusDescription', 'Идёт загрузка исходных файлов FreeForAll.');
+            }
+            if (!wasFinal && _finalShown) {
+                if (attemptActive) finish(phase === 'ok');
+                else if (phase === 'err') {
+                    step(2, 'failed');
+                    set('statusTitle', 'Ошибка кэша');
+                    set('statusDescription', 'Исходный хост не смог установить офлайн-кэш.');
+                }
+            }
+        };
+        var originalLaunchExploit = launchExploit;
+        launchExploit = function () {
+            if (exploitLaunched) return;
+            cacheReady = true;
+            step(2, 'done');
+            var n = parseFloat(_fwGlobal || '0');
+            var supported = _isPS4 && ((n >= 5.05 && n <= 5.07) || (n >= 6.00 && n < 6.72) || n === 6.72 || (n >= 7.00 && n < 9.00) || (n >= 9.00 && n <= 14.02));
+            if (supported) {
+                attemptActive = true;
+                state.pending = true; save();
+                step(3, 'active');
+                set('statusTitle', 'Запуск GoldHEN · FW ' + _fwGlobal);
+                set('statusDescription', 'Выполняется исходная цепочка FreeForAll.');
+            }
+            originalLaunchExploit();
+        };
+        set('firmwareLabel', _fwGlobal ? 'FW ' + _fwGlobal : 'FW —');
+        if (_isPS4) step(1, 'done'); else step(1, 'failed');
+        var cache = window.applicationCache;
+        if (cache) {
+            if (cache.status === cache.IDLE || cache.status === cache.OBSOLETE) { cacheReady = true; step(2, 'done'); }
+            cache.addEventListener('cached', function () {
+                cacheReady = true; step(2, 'done');
+                set('statusTitle', 'Кэш установлен');
+                set('statusDescription', 'Исходный хост готов. Откройте страницу повторно для запуска.');
+            });
+            cache.addEventListener('progress', function (event) {
+                if (event.lengthComputable && event.total) set('notice', 'Кэш: ' + Math.round(event.loaded * 100 / event.total) + '%');
+            });
+        }
+        var settings = {theme:'themeChoice', glow:'glowChoice', name:'consoleInput', credit:'creditInput', creditMode:'creditChoice'};
+        for (var name in settings) {
+            if (settings.hasOwnProperty(name)) (function (key) {
+                var field = el(settings[key]);
+                field.value = state[key] || defaults[key];
+                var change = function () { state[key] = field.value; appearance(); save(); };
+                field.onchange = change;
+                if (field.tagName === 'INPUT') field.oninput = change;
+            })(name);
+        }
+        var lastFocus = null;
+        function openSettings(help, source) {
+            lastFocus = source;
+            el('extras').hidden = false;
+            el('guidesView').hidden = !help;
+            el('settingsView').hidden = help;
+            set('extrasTitle', help ? 'Справка' : 'Настройки');
+            el('extrasClose').focus();
+        }
+        function closeSettings() { el('extras').hidden = true; if (lastFocus) lastFocus.focus(); }
+        el('settingsOpen').onclick = function () { openSettings(false, this); };
+        el('guidesOpen').onclick = function () { openSettings(true, this); };
+        el('extrasClose').onclick = closeSettings;
+        el('extras').onclick = function (event) { if (event.target === this) closeSettings(); };
+        document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !el('extras').hidden) closeSettings(); });
+        el('reset').onclick = function () {
+            state.counts = [0,0,0];
+            state.pending = attemptActive;
+            save(); render();
+            set('settingsNote', 'Статистика сброшена. Настройки сохраняются в браузере PS4.');
+            set('notice', 'Статистика сброшена.');
+        };
+        appearance(); render();
+    })();
+
+    (function init() {
+        // Запустить анимацию в режиме ожидания
+        animSegsStart();
+
+        var status_el   = document.getElementById('loading-text');
+        var progress_el = document.getElementById('loading-progress');
+        var bar_wrap    = document.getElementById('progress-bar-wrap');
+        var bar_fill    = document.getElementById('progress-bar-fill');
+        var bar_label   = document.getElementById('progress-bar-label');
+        var cache = window.applicationCache;
+
+        function setProgress(pct) {
+            bar_wrap.style.display = 'block';
+            bar_fill.style.width = pct + '%';
+            bar_label.textContent = pct + '%';
+            if (pct >= 100) {
+                bar_fill.className = 'progress-bar-fill done';
+                bar_label.className = 'progress-bar-label complete';
+            } else {
+                bar_fill.className = 'progress-bar-fill';
+                bar_label.className = 'progress-bar-label in-progress';
+            }
+        }
+
+        if (!cache || cache.status === cache.UNCACHED) {
+            status_el.textContent = 'Установка кэша...';
+            setAnimState('cache');
+        } else if (cache.status === cache.IDLE || cache.status === cache.OBSOLETE) {
+            launchExploit();
+        } else {
+            status_el.textContent = 'Загрузка...';
+            setAnimState('cache');
+        }
+
+        cache.addEventListener('progress', function(e) {
+            setAnimState('cache');
+            if (e.lengthComputable && e.total > 0) {
+                var pct = Math.round(e.loaded / e.total * 100);
+                setProgress(pct);
+            } else {
+                setProgress(Math.min(99, (e.loaded || 1) * 10));
+            }
+        });
+
+        cache.addEventListener('cached', function() {
+            setProgress(100);
+            setTimeout(function() {
+                switchToLog();
+                appendLog('Кэш установлен и проверен', "success");
+                appendLog('Отключите интернет и перезапустите консоль - хост готов к офлайн-работе', "info");
+            }, 1500);
+        });
+
+        cache.addEventListener('noupdate', function() {
+            launchExploit();
+        });
+
+        cache.addEventListener('updateready', function() {
+            cache.swapCache();
+            launchExploit();
+        });
+
+        cache.addEventListener('error', function() {
+            if (cache.status === cache.IDLE || cache.status === cache.OBSOLETE) {
+                launchExploit();
+            } else if (!exploitLaunched) {
+                status_el.textContent = 'Ошибка кэша';
+                bar_wrap.style.display = 'none';
+                progress_el.style.display = 'block';
+                progress_el.textContent = 'Очистите данные браузера и перезапустите консоль';
+                setAnimState('err');
+            }
+        });
+    })();</script>
 </body></html>
