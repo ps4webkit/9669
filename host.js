@@ -9,6 +9,9 @@
   var launched = false;
   var messageType = '';
   var lastMessage = '';
+  var wobkotPhase = '';
+  var payloadRan = false;
+  var wobkotObserver = null;
   var cache = window.applicationCache;
   var ua = navigator.userAgent || '';
   var match = ua.match(/PlayStation 4[ \/]([\d.]+)/i);
@@ -70,14 +73,14 @@
     label('logRange', 'Показаны последние сообщения (до 24)');
     box.scrollTop = box.scrollHeight;
   }
-  function end(success, detail) {
+  function end(success, detail, title) {
     if (!running || finished) return;
     finished = true; running = false;
     prefs.pending = false;
     prefs.counts[success ? 0 : 1]++;
     save(); renderStats();
     setStep(4, success ? 'done' : 'failed'); setStep(5, success ? 'done' : 'failed');
-    status(success ? 'GoldHEN загружен' : 'Запуск не удался', detail);
+    status(title || (success ? 'GoldHEN загружен' : 'Запуск не удался'), detail);
     log(detail, success ? 'success' : 'error');
     by('start').disabled = true;
     label('notice', success ? 'Проверьте GoldHEN на консоли.' : 'Перезагрузите PS4 перед новой попыткой.');
@@ -112,7 +115,10 @@
     frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none';
     frame.setAttribute('aria-hidden', 'true');
-    frame.onload = function () { installSuccess(frame.contentWindow); };
+    frame.onload = function () {
+      installSuccess(frame.contentWindow);
+      if (messageType === 'statusWobkot') watchWobkot(frame.contentWindow);
+    };
     frame.onerror = function () { end(false, 'Не удалось загрузить цепочку. Проверьте адрес файлов хоста.'); };
     frame.src = 'ps4freeforall-main/' + target.path;
     document.body.appendChild(frame);
@@ -124,6 +130,52 @@
         log('Цепочка сообщила о завершении; проверка загрузки GoldHEN…');
       };
     } catch (e) {}
+  }
+  function wobkotLine(line) {
+    if (finished) return;
+    line = String(line || '').replace(/^\s+|\s+$/g, '');
+    if (!line) return;
+    if (/\[[-]\]/.test(line)) {
+      log(line, 'error');
+      if (/Failed to load script|Error:|Unsupported|exploit is not supported/i.test(line)) {
+        end(false, 'Цепочка завершилась ошибкой: ' + line.slice(0, 135));
+      }
+      return;
+    }
+    if (/===USERLAND===/.test(line)) wobkotPhase = 'userland';
+    else if (/===AFTERGLOW===/.test(line)) wobkotPhase = 'afterglow';
+    else if (/===KERNEL===/.test(line)) {
+      wobkotPhase = 'kernel';
+      setStep(3, 'done'); setStep(4, 'active');
+      status('Этап ядра · FW ' + firmware, 'Ожидание завершения загрузки или проверки активного взлома.');
+    }
+    if (/bin returned/i.test(line)) payloadRan = true;
+    if (/===|Achieved jailbreak|Initiate jailbreak|bin returned|Created bin thread|Jailbroken/i.test(line)) log(line);
+    if (/===END===/.test(line) && wobkotPhase === 'kernel') {
+      if (payloadRan) end(true, 'Исходная цепочка завершила выполнение GoldHEN.', 'GoldHEN: запуск завершён');
+      else end(true, 'Цепочка определила активный взлом и пропустила повторную загрузку.', 'GoldHEN уже активен');
+    }
+  }
+  function watchWobkot(win) {
+    try {
+      var out = win.document.getElementById('console');
+      if (!out || !window.MutationObserver) return;
+      // Read lines already printed before iframe.onload, then follow new appends.
+      var lines = (out.textContent || '').split('\n');
+      for (var j = 0; j < lines.length; j++) wobkotLine(lines[j]);
+      if (finished) return;
+      wobkotObserver = new MutationObserver(function (changes) {
+        for (var k = 0; k < changes.length; k++) {
+          var added = changes[k].addedNodes;
+          for (var n = 0; n < added.length; n++) {
+            var fresh = (added[n].textContent || '').split('\n');
+            for (var t = 0; t < fresh.length; t++) wobkotLine(fresh[t]);
+          }
+        }
+        if (finished && wobkotObserver) { wobkotObserver.disconnect(); wobkotObserver = null; }
+      });
+      wobkotObserver.observe(out, { childList: true });
+    } catch (e) { log('Не удалось подключить журнал цепочки: ' + e, 'warn'); }
   }
   window.addEventListener('message', function (event) {
     if (!running || !event.data) return;
@@ -137,7 +189,7 @@
       end(true, 'GoldHEN: загрузка подтверждена сообщением исходной цепочки.');
     } else if (data.final === 'err' || /Please restart console and try again|Failed to load GoldHEN|DieError:|Unsupported console|exploit is WIP/i.test(msg)) {
       end(false, 'Исходная цепочка сообщила об ошибке: ' + (msg.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 150) || 'перезагрузите PS4'));
-    } else if (data.final) {
+    } else if (data.final && messageType !== 'statusWobkot') {
       setStep(3, 'done'); setStep(4, 'active');
       status('Цепочка завершена', 'Ожидание подтверждения загрузки GoldHEN на PS4.');
     }

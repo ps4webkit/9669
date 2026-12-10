@@ -64,7 +64,20 @@ html[data-theme="light"] .steps .done .step-num{background:#096644;color:#fff}
 @media(max-width:530px){.screen{padding:17px}.header{flex-wrap:wrap;gap:8px}.brand{font-size:21px}.slogan{font-size:10px}.versions{gap:5px}.versions span{font-size:10px;padding:5px}.statistics,.live-journal,.flow{padding:11px}.stat-row span{font-size:13px}.success-rate span{font-size:10px}.settings-grid{grid-template-columns:1fr}footer p{font-size:9px}}
 
 
-html,body{background:var(--bg);min-height:100%;height:auto;overflow:visible} body{min-height:100vh}.screen{width:100%;max-width:1440px;height:auto;max-height:none;min-height:100vh;overflow:visible}.dashboard{align-items:stretch}.statistics,.live-journal,.flow{height:auto;min-height:300px;max-height:none}.log{min-height:165px;max-height:230px}.brand .brand-word{text-shadow:none}.status h1{box-shadow:none}.message-row p{max-height:none}.action-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 15px}.action-bar button{background:var(--field);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 12px;min-height:42px}.action-bar button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}html{color-scheme:dark}html[data-theme="light"]{color-scheme:light}@media(max-width:530px){.status{padding:16px 0 6px}.status h1{font-size:18px}.status p{font-size:14px}.statistics,.live-journal,.flow{min-height:0}.live-journal{min-height:245px}.versions span{font-size:12px}.slogan,footer p{font-size:12px}}</style>
+html,body{height:100%;min-height:0;overflow:hidden;background:var(--bg)}
+body{height:100vh;min-height:0}
+.screen{width:100%;max-width:1440px;height:100vh;max-height:none;min-height:0;overflow:hidden}
+.dashboard{min-height:0;align-items:center}
+.statistics,.live-journal,.flow{min-height:0;max-height:100%}
+.log{min-height:0;max-height:none}
+.action-bar{display:flex;flex:none;justify-content:center;gap:8px;margin:0 0 7px}
+.action-bar button{background:var(--field);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 12px;min-height:37px}
+.action-bar button:disabled{opacity:.5}
+.action-bar button:focus,.bottom-nav button:focus{outline:2px solid var(--accent)}
+html{color-scheme:dark}html[data-theme="light"]{color-scheme:light}
+@media(max-height:690px){.action-bar{margin-bottom:4px}.action-bar button{min-height:32px;padding:4px 10px}}
+@media(max-width:930px){html,body{height:100%;overflow:hidden}.screen{height:100vh;min-height:0;overflow:hidden}.dashboard{display:flex;min-height:0;overflow:hidden;margin:4px 0}.statistics,.live-journal,.flow{flex:1;min-width:0;max-height:100%;overflow:hidden}.message-row{flex:none}.live-journal{height:auto}}
+</style>
 </head>
 <body><main class="screen">
 <header class="header"><div class="brand-block"><div class="brand"><span class="brand-console">PS4</span><span class="brand-word">WEBKIT</span></div><p class="slogan">Твоя консоль — твои правила</p></div><div class="versions"><span id="consoleLabel">PS4</span><span id="firmwareLabel">FW —</span></div></header>
